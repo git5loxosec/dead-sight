@@ -1,0 +1,12 @@
+{
+  "id":"./","name":"DEAD SIGHT","short_name":"DEAD SIGHT",
+  "lang":"es","start_url":"./","scope":"./","display":"fullscreen",
+  "display_override":["fullscreen","standalone"],"orientation":"landscape",
+  "background_color":"#101517","theme_color":"#101517",
+  "description":"FPS táctico por equipos. Gana tres rondas en Residencia 01 o Residencia 02.",
+  "icons":[
+    {"src":"icon192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"icon512.png","sizes":"512x512","type":"image/png","purpose":"any"},
+    {"src":"icon512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+  ]
+}

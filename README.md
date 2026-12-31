@@ -1,26 +1,23 @@
-# DEAD SIGHT · Residencia 01
-**Revisión 259** · [Jugar en GitHub Pages](https://git5loxosec.github.io/dead-sight/?app=259)
+# DEAD SIGHT · Revisión 261
 
-FPS por equipos contra bots, con controles táctiles. Gana el primer equipo que consiga tres rondas. En móvil, abre el enlace en horizontal con WebGL 2.
+[Residencia 01](https://git5loxosec.github.io/dead-sight/?app=261&map=1) · [Residencia 02](https://git5loxosec.github.io/dead-sight/?app=261&map=2)
 
-En Chrome para Android, pulsa **Instalar** o abre el menú del navegador y elige **Añadir a pantalla de inicio**. La app solicita pantalla completa y busca actualizaciones automáticamente.
+FPS táctico en primera persona contra bots. Elige el mapa en el menú y juega en equipos de uno, dos o tres. Gana tres rondas para cerrar la partida. Abre el juego en horizontal con WebGL 2 y un navegador moderno compatible con DecompressionStream.
 
-La actualización a la 259 se aplica al regresar al menú principal. Comprueba que los créditos muestren **Rev. 259**.
-
-## Estructura
-
-- [Revisión 259](local255/r259/README.md) añade cámara sincronizada, sonido por superficie, polvo y tratamiento de color.
-- [Revisión 258](local255/r258/README.md) incluye iluminación indirecta y filtrado de reflejos.
-
-- `dist/` contiene la versión estática publicada en la raíz de la rama `gh-pages`.
-- [Revisión 257](local255/r257/README.md) documenta los materiales y las pruebas. El código del motor está en `dist/game.js`.
-- `local255/` reúne la revisión 255, los recursos y las revisiones 256 a 259. Los scripts de la raíz conservan el proceso histórico de la revisión 254.
-- Para preparar los HTML de las pruebas a partir del repositorio recién clonado, entra en `local255` y ejecuta `python offline.py r256`, `python offline.py r257`, `python offline.py r258` y `python offline.py r259`. El script evita sobrescribir HTML existentes.
-- Para servir el juego basta con un alojamiento estático que publique el contenido de `dist/`. Los archivos de desarrollo y los originales de los materiales quedan fuera de Pages.
+En Chrome para Android, usa **Instalar** o **Añadir a pantalla de inicio**. La aplicación guarda ambos mapas para uso sin conexión. Las actualizaciones se descargan al abrir la app con internet y se aplican en el menú para respetar la partida activa. La versión aparece en los créditos. Cambiar de mapa vuelve a cargar el juego para liberar los recursos gráficos del anterior.
 
 ## Cambios
 
-Iluminación basada en HDRI, terreno fotogramétrico, charcos según la altura, materiales de equipo, vegetación y movimiento sincronizado con la distancia recorrida. La revisión 257 se probó con Chromium y renderizado por software. Los tiempos de esas pruebas no equivalen al rendimiento de un teléfono físico.
+La [revisión 260](local255/r260/README.md) ajustó el movimiento de cámara y hombros, la postura al apuntar y los sonidos de contacto. La 261 introduce una segunda residencia amueblada, con rutas de combate, colisiones y luz indirecta propias. La edición para móviles agrupa la geometría por sector, cuantiza posiciones, normales y coordenadas de textura y descarta objetos ocultos por tabiques. La iluminación de ventanas se calcula durante la preparación del nivel.
 
-## Créditos
-Los créditos, enlaces de atribución y avisos de licencia se conservan en index.html. Los modelos SWAT de Mateusz Woliński y StG 44 de ELIZION están adaptados bajo CC BY 4.0. Los demás recursos conservan sus licencias de origen.
+## Ejecución y pruebas
+
+Sirve la carpeta `dist/` por HTTPS o en localhost. La rama `gh-pages` publica su contenido. El proyecto editable de la segunda casa se conserva en privado. La versión distribuible ya incluye el nivel compilado.
+
+En `local255/r261`, `node sim.cjs` ejercita los dos mapas y los tamaños de equipo. `python verify.py` verifica los recursos y las 5.000 iteraciones del cálculo de luz. Cada paso reduce el error de difusión de una parte del campo. La cifra no mide calidad perceptual. Las pruebas de Chromium usan Playwright y SwiftShader. Sus tiempos no predicen los FPS de Android.
+
+## Créditos y licencias
+
+- Operador SWAT de Mateusz Woliński y StG 44 de ELIZION adaptados bajo CC BY 4.0. Enlaces y atribuciones en el juego.
+- Arquitectura de Residencia 02 adaptada de [Atmospheric House Asset Pack Base mesh](https://www.cgtrader.com/free-3d-models/interior/house-interior/atmospheric-house-asset-pack-base-mesh), Dream784, CGTrader 5934905. [Royalty Free License, No AI](https://www.cgtrader.com/pages/terms-and-conditions). Incorporada como parte del juego. No se autoriza la extracción ni la redistribución independiente del modelo ni su uso para aprendizaje automático.
+- Mobiliario, superficies e iluminación de entorno de [Poly Haven](https://polyhaven.com/license), CC0. Los materiales de las revisiones anteriores conservan sus licencias de origen.
