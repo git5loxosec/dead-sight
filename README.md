@@ -1,16 +1,20 @@
 # DEAD SIGHT · Residencia 01
-**Revisión 257** · [Jugar en GitHub Pages](https://git5loxosec.github.io/dead-sight/?app=257)
+**Revisión 258** · [Jugar en GitHub Pages](https://git5loxosec.github.io/dead-sight/?app=258)
 
 FPS por equipos contra bots, con controles táctiles. Gana el primer equipo que consiga tres rondas. En móvil, abre el enlace en horizontal con WebGL 2.
 
 En Chrome para Android, pulsa **Instalar** o abre el menú del navegador y elige **Añadir a pantalla de inicio**. La app solicita pantalla completa y busca actualizaciones automáticamente.
 
+La actualización a la 258 se aplica al regresar al menú principal. Comprueba que los créditos muestren **Rev. 258**.
+
 ## Estructura
+
+- [Revisión 258](local255/r258/README.md) incluye iluminación indirecta, humedad del terreno, filtrado de reflejos y la prueba de actualización sin reinstalar.
 
 - `dist/` contiene la versión estática publicada en la raíz de la rama `gh-pages`.
 - [Revisión 257](local255/r257/README.md) documenta los materiales y las pruebas. El código del motor está en `dist/game.js`.
-- `local255/` reúne la revisión 255, los recursos y las revisiones 256 y 257. Los scripts de la raíz conservan el proceso histórico de la revisión 254.
-- Para preparar los HTML de las pruebas a partir del repositorio recién clonado, entra en `local255` y ejecuta `python offline.py r256` y `python offline.py r257`. El script evita sobrescribir HTML existentes.
+- `local255/` reúne la revisión 255, los recursos y las revisiones 256 a 258. Los scripts de la raíz conservan el proceso histórico de la revisión 254.
+- Para preparar los HTML de las pruebas a partir del repositorio recién clonado, entra en `local255` y ejecuta `python offline.py r256`, `python offline.py r257` y `python offline.py r258`. El script evita sobrescribir HTML existentes.
 - Para servir el juego basta con un alojamiento estático que publique el contenido de `dist/`. Los archivos de desarrollo y los originales de los materiales quedan fuera de Pages.
 
 ## Cambios

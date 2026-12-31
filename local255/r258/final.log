@@ -1,0 +1,7 @@
+[True, 512, 288, 1016]
+indoor {'frame': 20, 'calls': 151, 'triangles': 432743, 'points': 650, 'lines': 0, 'geometries': 95, 'textures': 82, 'err': 0}
+yard {'frame': 23, 'calls': 55, 'triangles': 210124, 'points': 650, 'lines': 0, 'geometries': 95, 'textures': 82, 'err': 0}
+warm [511.09999999962747, 501.5, 629.3000000007451]
+low {'frame': 34, 'calls': 53, 'triangles': 209942, 'points': 0, 'lines': 0, 'geometries': 96, 'textures': 81, 'err': 0}
+portrait {'frame': 38, 'calls': 66, 'triangles': 226592, 'points': 650, 'lines': 0, 'geometries': 103, 'textures': 84, 'err': 0}
+759
