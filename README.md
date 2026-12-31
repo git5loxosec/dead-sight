@@ -1,13 +1,21 @@
 # DEAD SIGHT · Residencia 01
+**Revisión 257** · [Jugar en GitHub Pages](https://git5loxosec.github.io/dead-sight/?app=257)
 
-Prueba de eliminación por equipos en primera persona con bots y controles táctiles. Gana tres rondas. Requiere WebGL 2.
+FPS por equipos contra bots, con controles táctiles. Gana el primer equipo que consiga tres rondas. En móvil, abre el enlace en horizontal con WebGL 2.
 
-Sirve la carpeta `dist` como contenido estático. El motor está en `game.js`, las dependencias en `vendor.js` y los modelos en tres archivos GLB. La demo funciona desde una subcarpeta.
+En Chrome para Android, pulsa **Instalar** o abre el menú del navegador y elige **Añadir a pantalla de inicio**. La app solicita pantalla completa y busca actualizaciones automáticamente.
 
-## Producción de la revisión 254
+## Estructura
 
-Los archivos binarios finales ya están integrados. Para reproducir los cálculos desde el HTML original de la revisión 253 se usan Python 3, NumPy y SciPy. Ejecuta `python bake.py` y después `python build.py` en el directorio con ese HTML. La prueba de Chromium requiere Playwright y Chromium en /tmp/chromium. El empaquetado usa una captura del menú como fondo para navegadores sin WebGL.
+- `dist/` contiene la versión estática publicada en la raíz de la rama `gh-pages`.
+- [Revisión 257](local255/r257/README.md) documenta los materiales y las pruebas. El código del motor está en `dist/game.js`.
+- `local255/` reúne la revisión 255, los recursos y las revisiones 256 y 257. Los scripts de la raíz conservan el proceso histórico de la revisión 254.
+- Para preparar los HTML de las pruebas a partir del repositorio recién clonado, entra en `local255` y ejecuta `python offline.py r256` y `python offline.py r257`. El script evita sobrescribir HTML existentes.
+- Para servir el juego basta con un alojamiento estático que publique el contenido de `dist/`. Los archivos de desarrollo y los originales de los materiales quedan fuera de Pages.
 
-El registro passes.csv contiene 200 pasos por proceso. Cada paso modifica la solución anterior. Los cinco procesos calculan las trayectorias de recarga, el ajuste de las mangas, la erosión del muro, el transporte de luz en la rejilla de la casa y el desgaste sobre los vértices del fusil.
+## Cambios
 
+Iluminación basada en HDRI, terreno fotogramétrico, charcos según la altura, materiales de equipo, vegetación y movimiento sincronizado con la distancia recorrida. La revisión 257 se probó con Chromium y renderizado por software. Los tiempos de esas pruebas no equivalen al rendimiento de un teléfono físico.
+
+## Créditos
 Los créditos, enlaces de atribución y avisos de licencia se conservan en index.html. Los modelos SWAT de Mateusz Woliński y StG 44 de ELIZION están adaptados bajo CC BY 4.0. Los demás recursos conservan sus licencias de origen.

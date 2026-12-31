@@ -1,0 +1,26 @@
+const files=__FILES__,prefix='dead-sight-residencia01-',version=prefix+'__VERSION__'
+const base=self.registration.scope
+self.addEventListener('install',event=>event.waitUntil((async()=>{
+ const cache=await caches.open(version)
+ // Check the entire release before switching. An incomplete CDN rollout stays inactive.
+ for(const [name,digest] of Object.entries(files)){
+  const url=new URL(name,base).href
+  const response=await fetch(url+'?ds='+digest.slice(0,12),{cache:'no-store'})
+  if(!response.ok)throw Error(name)
+  const hash=await crypto.subtle.digest('SHA-256',await response.clone().arrayBuffer())
+  if(Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')!==digest)throw Error(name)
+  await cache.put(url,response)
+ }
+ await self.skipWaiting()
+})()))
+self.addEventListener('activate',e=>e.waitUntil((async()=>{
+ await self.clients.claim()
+ for(const k of await caches.keys())if(k.startsWith(prefix)&&k!==version)await caches.delete(k)
+})()))
+self.addEventListener('fetch',e=>{
+ const u=new URL(e.request.url)
+ if(e.request.method!=='GET'||!u.href.startsWith(base))return
+ const name=u.pathname.slice(new URL(base).pathname.length)||'index.html'
+ if(!Object.hasOwn(files,name))return
+ e.respondWith(caches.open(version).then(c=>c.match(new URL(name,base).href)).then(hit=>hit||fetch(e.request)))
+})
