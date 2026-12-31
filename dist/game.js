@@ -622,7 +622,13 @@ R.shadowMap.needsUpdate=true
 }
 let sun=new T.DirectionalLight(0xffdfad,6.3);sun.position.set(-20,26,-13);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-19,right:19,top:19,bottom:-19,near:1,far:70});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(touch?1536:2048,touch?1536:2048);sun.shadow.normalBias=.036;sun.shadow.bias=-.00014;S.add(sun)
 let particleGeo=new T.BufferGeometry(),dustPos=[]
-for(let i=0;i<(touch?650:1800);i++)dustPos.push(Math.random()*21-10.5,Math.random()*3.4,Math.random()*27-13.5)
+for(let i=0;i<(touch?650:1800);i++){
+ const a=Math.random(),b=Math.random(),c=Math.random()
+ if(secondMap&&i%3===0){
+  const win=[-10.16,-5.75,.05][(i/3)%3],depth=.2+2.95*c
+  dustPos.push(win+depth*.54+(a-.5)*2.18,.13+b*2.09,12.62-depth)
+ }else dustPos.push(a*21-10.5,b*(secondMap?2.4:3.4),c*27-13.5)
+}
 particleGeo.setAttribute('position',new T.Float32BufferAttribute(dustPos,3))
 let motes=new T.Points(particleGeo,new T.PointsMaterial({map:bloom,size:.023,transparent:true,opacity:.35,depthWrite:false,blending:T.AdditiveBlending}))
 motes.material.onBeforeCompile=q=>{
@@ -643,7 +649,7 @@ motes.material.onBeforeCompile=q=>{
  `)
  if(secondMap){
   q.uniforms.daylight02={value:atlas02}
-  q.vertexShader='uniform sampler2D daylight02;\n'+q.vertexShader.replace('float inside=step(4.8,abs(position.z))*step(abs(position.x),6.2);','float inside=1.;').replace('vec4 volume=texture(probes,vec3(position.x*sign(position.z)/14.+.5,(abs(position.z)-4.)*.1,position.y/6.6));','vec4 volume=texture2D(daylight02,position.xz/28.+.5); volume.a=volume.b;')
+  q.vertexShader='uniform sampler2D daylight02;\n'+q.vertexShader.replace('float inside=step(4.8,abs(position.z))*step(abs(position.x),6.2);','float inside=1.;').replace('vec4 volume=texture(probes,vec3(position.x*sign(position.z)/14.+.5,(abs(position.z)-4.)*.1,position.y/6.6));','vec4 volume=texture2D(daylight02,transformed.xz/28.+.500893); volume.g*=.69; volume.a=1.45*volume.b;')
  }
  q.fragmentShader='varying float dustLight;\n'+q.fragmentShader.replace('#include <opaque_fragment>','diffuseColor.a*=dustLight;\n#include <opaque_fragment>')
 }
@@ -1962,18 +1968,19 @@ const buffer=new T.WebGLRenderTarget(4,4,{type:hdr?T.HalfFloatType:T.UnsignedByt
 const screenScene=new T.Scene(),screenCam=new T.OrthographicCamera(-1,1,1,-1,.01,2)
 screenCam.position.z=1
 const filter=new T.ShaderMaterial({
- depthWrite:false,depthTest:false,uniforms:{frameColor:{value:buffer.texture},second:{value:0},pixel:{value:new T.Vector2()},lens:{value:1}},
+ depthWrite:false,depthTest:false,uniforms:{frameColor:{value:buffer.texture},second:{value:0},bodyCam263:{value:0},pixel:{value:new T.Vector2()},lens:{value:1}},
  vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position,1.);}`,
  fragmentShader:`
  varying vec2 vUv;
  uniform sampler2D frameColor;
- uniform float second,lens;
+ uniform float second,lens,bodyCam263;
  uniform vec2 pixel;
  void main(){
  vec2 axis=vUv-.5;
  vec2 optical=axis*vec2(min(1.3,pixel.y/pixel.x),min(1.3,pixel.x/pixel.y));
  float r=dot(optical,optical);
- vec2 pt=.5+axis*mix(1.,.984+.033*min(.48,r),lens);
+ float radius263=dot(axis,axis);
+ vec2 pt=.5+axis*mix(1.,mix(.984+.033*min(.48,r),.916+.16*radius263,bodyCam263),lens);
  vec3 rgb=texture2D(frameColor,pt).rgb;
  vec3 N=texture2D(frameColor,pt+vec2(0.,pixel.y)).rgb;
  vec3 S=texture2D(frameColor,pt-vec2(0.,pixel.y)).rgb;
@@ -2010,7 +2017,8 @@ const filter=new T.ShaderMaterial({
  float saturation=.92-.16*smoothstep(.73,1.,luminance);
  vec3 graded=response+(gl_FragColor.rgb-luminance)*saturation;
  float band=4.*luminance*(1.-luminance);
- graded=graded*(1.-.105*r)+grain*(.003+.012*max(0.,band));
+ graded*=1.-.105*r-.29*bodyCam263*smoothstep(.12,.53,r);
+ graded+=grain*(.003+.012*max(0.,band)+bodyCam263*.007*(1.-luminance));
  gl_FragColor.rgb=mix(gl_FragColor.rgb,clamp(graded,0.,1.),lens);
  }`
 })
@@ -2196,7 +2204,7 @@ function draw(){
  let w=R.domElement.width,h=R.domElement.height
  let modelSamples=resolved&&active&&cfg.quality===2&&w*h<(touch?1050000:2190000)?aaLimit:0
  rasterSize(buffer,w,h,modelSamples)
- filter.uniforms.second.value=performance.now()*.001;filter.uniforms.lens.value=cfg.cinema?1:0;filter.uniforms.pixel.value.set(1/buffer.width,1/buffer.height)
+ filter.uniforms.bodyCam263.value=secondMap&&active&&cfg.cinema?1-.86*focus:0;filter.uniforms.second.value=performance.now()*.001;filter.uniforms.lens.value=cfg.cinema?1:0;filter.uniforms.pixel.value.set(1/buffer.width,1/buffer.height)
  if(resolved){
   rasterSize(fieldTarget,w,h,w*h<(touch?1250000:2250000)?aaLimit:0)
  }else if(fieldTarget.width>4)rasterSize(fieldTarget,4,4,0)
@@ -2212,8 +2220,8 @@ function draw(){
  let weaponFov=60-13*focus;if(vc.aspect!==C.aspect||vc.fov!==weaponFov){vc.aspect=C.aspect;vc.fov=weaponFov;vc.updateProjectionMatrix()}
  let inside=secondMap||Math.abs(p.z)>4.73&&Math.abs(p.x)<6.45
  let j=lightCell(p.x,eyeY(p),p.z),lit=secondMap?illumination02(p.x,p.z):inside?voxels[j+1]/255:1,bulb=!secondMap&&inside?voxels[j+3]/255:0
- keyLight.intensity=ease(keyLight.intensity,inside?.81+lit*3.2+bulb*.57:3.21,frameDelta,14)
- fill.intensity=ease(fill.intensity,.53+lit*1.42+bulb*.12,frameDelta,16)
+ keyLight.intensity=ease(keyLight.intensity,secondMap?.72+lit*2.1:inside?.81+lit*3.2+bulb*.57:3.21,frameDelta,14)
+ fill.intensity=ease(fill.intensity,secondMap?.42+lit*.94:.53+lit*1.42+bulb*.12,frameDelta,16)
  fill.color.setRGB(.78+.22*bulb,.87+.04*bulb,1.-.24*bulb)
  keyLight.color.setRGB(1,.94-bulb*.21,.89-bulb*.38)
  keyLight.position.x=4*Math.sin(yaw-.8)
@@ -2430,6 +2438,15 @@ function drive259(a,dt,ads){
  m.x=weight*(v*.018*sample259(t,1)+.004*lean)
  m.roll=weight*(v*.009*sample259(t,3)-.003*m.side+.003*m.turn)
  m.pitch=weight*(.004*v*sample259(t,2)-.003*m.follow-.003*landing+.00085*Math.cos(breath))
+ // Relative spring response of a sternum mount during turns and braking.
+ m.mountYaw=0
+ if(secondMap&&cfg.cinema){
+  const loadSide=clamp(m.turn-turn,-3,3)*.52+lean*.47
+  m.mountYaw=weight*.005*loadSide
+  m.roll+=weight*(.007*loadSide+.0036*v*sample259(t,10))
+  m.pitch+=weight*(.004*v*sample259(t,11)-.004*m.follow-.004*landing)
+  m.y+=weight*(.007*v*sample259(t,11)-.004*landing)
+ }
  m.lag=weight*(.011*m.follow-.004*landing)
  m.step=weight*v*sample259(t,2)
  m.speed=clamp(speed/3.5,0,1)
@@ -3118,7 +3135,7 @@ function observe(dt,now){
  let irradiated=secondMap?illumination02(p.x,p.z):voxels[lightCell(p.x,eyeY(p),p.z)+1]/255
  let light=clamp((p.up?1.44:1.42)-irradiated*.28-Math.max(0,pitch)*.28,1.07,1.52)
  frameDelta=dt
- const target259=secondMap?1.49-irradiated*.45:.96+(light-.96)*room
+ const target259=secondMap?1.17-irradiated*.37:.96+(light-.96)*room
  R.toneMappingExposure=ease(R.toneMappingExposure,target259,dt,target259>R.toneMappingExposure?2.35:5.4)
  wind.value=clock
  if(Math.abs(p.y-baseY)>.54)baseY=p.y
@@ -3127,8 +3144,8 @@ function observe(dt,now){
  walk=rig259.phase*Math.PI
  let viewPoint=eyePoint(p)
  C.position.set(viewPoint.x+rig259.x*Math.cos(yaw),baseY+(p.hp>0?1.58-.5*p.duck+rig259.y:.36),viewPoint.z-rig259.x*Math.sin(yaw))
- C.rotation.set(pitch+p.rise+rig259.pitch,yaw+p.climb,-p.lean*.34+rig259.roll,'YXZ')
- C.fov=ease(C.fov,zoom&&!load?47:74+(p.sprint?4*cfg.motion/100:0),dt,14);C.updateProjectionMatrix()
+ C.rotation.set(pitch+p.rise+rig259.pitch,yaw+p.climb+rig259.mountYaw,-p.lean*.34+rig259.roll,'YXZ')
+ C.fov=ease(C.fov,zoom&&!load?47:(secondMap&&cfg.cinema?81:74)+(p.sprint?4*cfg.motion/100:0),dt,14);C.updateProjectionMatrix()
  gun.visible=p.hp>0
  checkView();mobileShade.count=0;for(let a of game.actors)showActor(netPose(a,now),dt)
  if(mobileShade.count)mobileShade.instanceMatrix.needsUpdate=true
@@ -3228,7 +3245,7 @@ async function readGLB(data){
 },fail))}
 let field02,atlas02
 function illumination02(x,z){
- const k=4*(280*clamp(Math.round(z*10)+140,0,279)+clamp(Math.round(x*10)+140,0,279))
+ const k=4*(560*clamp(Math.round(z*20)+280,0,559)+clamp(Math.round(x*20)+280,0,559))
  return .21+.59*field02[k+1]/255+.2*field02[k+2]/255
 }
 async function load02(){
@@ -3252,32 +3269,46 @@ async function load02(){
  }
  await Promise.all([read(),read(),read(),read()])
  field02=new Uint8Array(buf,base+light[0],light[1]).slice()
- const atlas=new T.DataTexture(field02,280,280,T.RGBAFormat)
+ const atlas=new T.DataTexture(field02,560,560,T.RGBAFormat)
  atlas02=atlas;atlas.minFilter=atlas.magFilter=T.LinearFilter;atlas.needsUpdate=true
  const mats=spec.map(([a,b,c,glass,metalness,roughness],i)=>{
   const map=textures[a]||null
   if(map){map.colorSpace=T.SRGBColorSpace;map.anisotropy=i<8?4:2}
   const m=new T.MeshStandardMaterial({map,normalMap:textures[b]||null,roughnessMap:textures[c]||null,metalnessMap:metalness===1?textures[c]:null,metalness,roughness,side:T.DoubleSide,transparent:glass,opacity:glass?.24:1,depthWrite:!glass})
-  m.normalScale.set(.61,-.61);m.forceSinglePass=true
+  m.normalScale.set(i===0?.72:.61,i===0?-.72:-.61);m.forceSinglePass=true
+  if(i>=8){m.vertexColors=true;m.color.setRGB(1.63,1.63,1.63)}
+  if(i===9)m.color.multiply(new T.Color(.76,.62,.53))
+  if(i===2||i===3||i===7){
+   m.normalScale.set(.19,-.19)
+   m.color.setRGB(...(i===2?[.61,.68,.61]:i===3?[.75,.76,.72]:[.51,.55,.53]))
+  }
+  if(i===1)m.color.setRGB(1.19,1.12,1.07)
+  if(i===8||i===12||i===15){
+   m.normalScale.set(.36,-.36)
+   if(i!==15)m.color.multiplyScalar(.83)
+  }
+  if(i===5){m.opacity=.15;m.color.setRGB(.61,.69,.71)}
   m.onBeforeCompile=q=>{
    q.uniforms.bake02={value:atlas}
    q.vertexShader='varying vec3 roomPos;\n'+q.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nroomPos=position;')
    q.fragmentShader='uniform sampler2D bake02;varying vec3 roomPos;\n'+q.fragmentShader.replace('#include <opaque_fragment>',`
-    vec4 field=texture2D(bake02,(roomPos.xz*10.+140.5)/280.);
-    float foot=1.-smoothstep(.02,.56,roomPos.y);
-    vec3 bounce=vec3(.51,.52,.56)+vec3(field.r,.5*(field.r+field.g),field.g)*1.22;
-    outgoingLight*=bounce*mix(.96,field.a,foot);
-    outgoingLight+=diffuseColor.rgb*vec3(1.45,1.15,.79)*field.b*foot*field.a;
+    vec4 field=texture2D(bake02,(roomPos.xz*20.+280.5)/560.);
+    float foot=1.-smoothstep(.014,.165,roomPos.y);
+    vec3 bounce=vec3(.44,.49,.58)+vec3(field.r,.5*(field.r+field.g),field.g)*1.03;
+    float edge=1.-.21*(1.-smoothstep(0.,.38,min(roomPos.y,2.46-roomPos.y)))*(1.-foot);
+    outgoingLight*=bounce*mix(edge,field.a,foot);
+    outgoingLight+=diffuseColor.rgb*vec3(.79,.65,.48)*field.b*foot*field.a;
     #include <opaque_fragment>`)
   }
   return m
  })
  const root=new T.Group()
- for(const [mat,count,start,ix,len] of blocks){
+ for(const [mat,count,start,ix,len,radiance] of blocks){
   const raw=new Int16Array(buf,base+start,count*8),v=new Float32Array(raw.length)
   for(let i=0;i<v.length;i++)v[i]=raw[i]/(i%8<3?1024:i%8<5?2048:32767)
   const geo=new T.BufferGeometry(),array=new T.InterleavedBuffer(v,8)
   for(const [name,k,off] of [['position',3,0],['uv',2,3],['normal',3,5]])geo.setAttribute(name,new T.InterleavedBufferAttribute(array,k,off))
+  if(radiance!=null)geo.setAttribute('color',new T.BufferAttribute(new Uint8Array(buf,base+radiance,count*3).slice(),3,true))
   geo.setIndex(new T.BufferAttribute(new Uint16Array(buf,base+ix,len/2).slice(),1))
   geo.computeBoundingSphere()
   const part=new T.Mesh(geo,mats[mat]);root.add(part);if(geo.boundingSphere.radius<5)cullList02.push(part)
@@ -3286,8 +3317,8 @@ async function load02(){
  return {scene:root}
 }
 function mount02(root){
- S.add(root);sun.castShadow=false;sun.intensity=1.06;skylight257.intensity=1.55
- S.fog=new T.FogExp2(0x776f66,.023)
+ S.add(root);sun.castShadow=false;sun.intensity=.61;skylight257.intensity=.98
+ S.fog=new T.FogExp2(0x3a4549,.023)
 }
 const cullList02=[]
 let lastX02=Infinity,lastZ02=Infinity
