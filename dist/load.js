@@ -9,7 +9,7 @@ for(const button of document.querySelectorAll('#maps button')){
 const canvasDS=document.createElement('canvas')
 if(canvasDS.getContext('webgl2')){
  const script=document.createElement('script')
- script.src='game.js?v=264';document.body.append(script)
+ script.src='game.js?v=265';document.body.append(script)
 }else{
  document.body.classList.add('still')
  document.querySelector('#desc').textContent='Necesitas WebGL 2. Abre la prueba en Chrome o Edge con aceleración gráfica.'
