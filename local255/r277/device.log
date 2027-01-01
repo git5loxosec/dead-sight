@@ -1,0 +1,16 @@
+{ deviceMemory: 2, hardwareConcurrency: 8 } 0 640 480 960
+{ deviceMemory: 2, hardwareConcurrency: 8 } 1 640 480 960
+{ deviceMemory: 2, hardwareConcurrency: 8 } 2 2280 2280 2280
+{ deviceMemory: 2, hardwareConcurrency: 8 } 3 640 480 640
+{ deviceMemory: 8, hardwareConcurrency: 8 } 0 1200 480 1690
+{ deviceMemory: 8, hardwareConcurrency: 8 } 1 960 480 960
+{ deviceMemory: 8, hardwareConcurrency: 8 } 2 2280 2280 2280
+{ deviceMemory: 8, hardwareConcurrency: 8 } 3 640 480 640
+{} 0 1200 480 1690
+{} 1 960 480 960
+{} 2 2280 2280 2280
+{} 3 640 480 640
+{ hardwareConcurrency: 4 } 0 640 480 960
+{ hardwareConcurrency: 4 } 1 640 480 960
+{ hardwareConcurrency: 4 } 2 2280 2280 2280
+{ hardwareConcurrency: 4 } 3 640 480 640

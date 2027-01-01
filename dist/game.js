@@ -251,7 +251,10 @@ function state(g){return {actors:g.actors,time:g.time,left:g.left,round:g.round,
 const $=id=>document.getElementById(id),T=THREE,V=T.Vector3,R=new T.WebGLRenderer({antialias:false}),S=new T.Scene,C=new T.PerspectiveCamera(73,1,.025,80),touch=navigator.maxTouchPoints>0
 document.body.prepend(R.domElement);S.add(C);S.background=new T.Color(0xf6fffc);S.fog=new T.FogExp2(0xabb9bb,.032)
 R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=true
-let cap=touch?1120:1920,fineRaster=false
+// Optional, coarse browser hints. Never sent or persisted.
+const small277=(navigator.deviceMemory>0&&navigator.deviceMemory<=2)||
+ (touch&&navigator.hardwareConcurrency>0&&navigator.hardwareConcurrency<=4)
+let cap=small277?640:touch?1120:1920,fineRaster=false
 function resize(){
  const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight),area=w*h
  const superScale=fineRaster?Math.min(1.25,Math.sqrt((touch?1020000:2160000)/area)):1
@@ -323,7 +326,7 @@ function relief255(q,field,uv,depth,tint,polish){
  roughnessFactor=clamp(roughnessFactor-height255*${polish}+.27*dot(relief258,relief258),.22,1.);
  `)
 }
-let sun=new T.DirectionalLight(0xffdfad,6.3);sun.position.set(-20,26,-13);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-19,right:19,top:19,bottom:-19,near:1,far:70});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(touch?1536:2048,touch?1536:2048);sun.shadow.normalBias=.036;sun.shadow.bias=-.00014;S.add(sun)
+let sun=new T.DirectionalLight(0xffdfad,6.3);sun.position.set(-20,26,-13);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-19,right:19,top:19,bottom:-19,near:1,far:70});sun.shadow.camera.updateProjectionMatrix();const shadowSize277=small277?768:touch?1536:2048;sun.shadow.mapSize.set(shadowSize277,shadowSize277);sun.shadow.normalBias=.036;sun.shadow.bias=-.00014;S.add(sun)
 let particleGeo=new T.BufferGeometry(),dustPos=[]
 for(let i=0;i<(touch?650:1800);i++){
  const a=Math.random(),b=Math.random(),c=Math.random()
@@ -1151,7 +1154,7 @@ let offset=new V(b.x-p.x,0,b.z-p.z),range=offset.length()
 b.model.visible=range<2||offset.dot(new V(-Math.sin(yaw),0,-Math.cos(yaw)))>-.8
 b.weapon.visible=b.model.visible
  if(!b.model.visible){b.phase=Math.min(b.phase,.2);return}
-if(b.phase>=(range>14?1/20:range>7?1/32:1/90)){for(let [o,q] of b.saved)o.quaternion.copy(q);b.poseDt=b.phase;b.mixer.update(b.phase);b.phase=0
+if(b.phase>=(adaptiveLow&&range>7?1/18:range>14?1/20:range>7?1/32:1/90)){for(let [o,q] of b.saved)o.quaternion.copy(q);b.poseDt=b.phase;b.mixer.update(b.phase);b.phase=0
 }}
 function release(b){
 for(const prop of b.gear)prop.removeFromParent()
@@ -1290,7 +1293,7 @@ const hdr=R.extensions.has('EXT_color_buffer_float')&&R.capabilities.isWebGL2
 const buffer=new T.WebGLRenderTarget(4,4,{type:hdr?T.HalfFloatType:T.UnsignedByteType,depthBuffer:true,stencilBuffer:false})
 const screenScene=new T.Scene(),screenCam=new T.OrthographicCamera(-1,1,1,-1,.01,2)
 screenCam.position.z=1
-const calibration270=secondMap?[0.6951327571533621, 0.9521881620958447, 0.617911623637192, 0.14613590421155095, 16.032653184374794, 0.01089253934007138, 1, 1.0511428700760006, 0.00906644689803943, 2.862857726239599, 20.77635282278061]:[0.703053994410714, 0.8627127207053185, 0.37, 0.16181378048912437, 17.685002537591195, 0.022330038891834245]
+const calibration270=secondMap?[0.6961446794122458, 0.9608871839987113, 0.6174476074706763, 0.15632867395319044, 15.211913606151938, 0.010189971826737747, 2, 1.0597814656347035, 0.008559798461617902, 3.1258127446286377, 17.711639067158103]:[0.703053994410714, 0.8627127207053185, 0.37, 0.16181378048912437, 17.685002537591195, 0.022330038891834245]
 const filter=new T.ShaderMaterial({
  depthWrite:false,depthTest:false,uniforms:{grade270:{value:new T.Vector4(...calibration270.slice(0,4))},frameColor:{value:buffer.texture},second:{value:0},bodyCam263:{value:0},pixel:{value:new T.Vector2()},lens:{value:1}},
  vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position,1.);}`,
@@ -1314,7 +1317,7 @@ const filter=new T.ShaderMaterial({
  vec3 S=texture2D(frameColor,pt-vec2(0.,pixel.y)).rgb;
  vec3 E=texture2D(frameColor,pt+vec2(pixel.x,0.)).rgb;
  vec3 W=texture2D(frameColor,pt-vec2(pixel.x,0.)).rgb;
- vec2 shift259=axis*${secondMap?"(.045*r+.205*bodyCam263*radial*radial)":"(.14*r+.45*bodyCam263*radial)"}*lens;
+ vec2 shift259=axis*${secondMap?"(.031*r+.244*bodyCam263*radial*radial)":"(.14*r+.45*bodyCam263*radial)"}*lens;
  rgb.r+=dot(shift259,vec2(E.r-W.r,N.r-S.r));
  rgb.b-=dot(shift259,vec2(E.b-W.b,N.b-S.b));
  vec3 avg=(N+S+E+W)*.25;
@@ -1323,7 +1326,7 @@ const filter=new T.ShaderMaterial({
  float contrast=grad/(.072+lum+dot(avg,Y));
  // Bounded luma detail. Avoid sharpening chroma noise on dark fabric.
  // Limit microcontrast relative to local radiance, preserving texture in shadows.
- float limit275=.002+.22*max(lum,0.)/(1.+contrast);
+ float limit275=.002+.235*max(lum,0.)*(1.-.29*radial)/(1.+contrast);
  float detail=clamp(lum-dot(avg,Y),-limit275,limit275);
  float detailMask=smoothstep(0.0010395,4.*0.0010395,abs(detail))*(1.-smoothstep(0.4500000,0.4500000+0.6400000,contrast));
  vec3 lo=min(rgb,min(min(N,S),min(E,W)));
@@ -1806,7 +1809,7 @@ function drive259(a,dt,ads){
   m.y+=weight*(.009*v*Math.cos(4*Math.PI*t+.63)-calibration270[5]*strike+.0015*Math.sin(m.breathTime))
   m.x+=weight*(.011*v*sway+.006*m.belt+(secondMap?.0024*settle271:.003*strike)*side)
   m.roll+=weight*(m.strap+calibration270[8]*v*sway*(1-.22*a.duck)+(secondMap?.0043*settle271:.006*strike)*side-.004*m.belt)
-  m.pitch+=weight*(.0068*strike-.0016*m.strapV-.0057*m.follow-.00012*m.velocity+.0025*m.follow*smooth((Math.abs(m.follow)-.45)/.55)-.005*v*Math.sin(4*Math.PI*t+.49))
+  m.pitch+=weight*(.0068*strike-.0016*m.strapV-.0057*m.follow-.00009*m.velocity+.0028*m.follow*smooth((Math.abs(m.follow)-.45)/.55)-.0046*v*Math.sin(4*Math.PI*t+.49))
   m.mountYaw+=weight*(.0054*v*Math.sin(2*Math.PI*t+.78)-.002*m.turn)
   m.x+=weight*(m.strap*.48-.0012*m.turn)
   m.pitch+=weight*.00125*Math.sin(breath*.5)*(.95-.4*run)
@@ -2269,10 +2272,19 @@ for(let o of document.querySelectorAll('#panel input[type=range]')){
  const updateValue=()=>output.textContent=o.value+'%'
  o.addEventListener('input',updateValue);updateValue()
 }
-$('settings').onclick=()=>$('panel').hidden=false;$('done').onclick=()=>$('panel').hidden=true
+$('settings').onclick=()=>{
+ $('qualityHint').textContent=small277?'Se recomienda Ligera. Automática ya inicia con menor consumo.':
+ 'Automática y Fluida ajustan la resolución según los FPS. Si hay tirones, prueba Ligera.'
+ $('panel').hidden=false
+};$('done').onclick=()=>$('panel').hidden=true
+
 function qualityMode(){
- slowIntervals=fastIntervals=0;adaptiveLow=false;fineRaster=cfg.quality===2;cap=fineRaster?(touch?2280:2840):cfg.quality===1?960:touch?1200:1920
- motes.visible=cfg.quality!==1;resize();dirty=true
+ slowIntervals=fastIntervals=0
+ fineRaster=cfg.quality===2
+ adaptiveLow=!fineRaster&&(small277||cfg.quality===3)
+ cap=fineRaster?(touch?2280:2840):adaptiveLow?640:cfg.quality===1?960:touch?1200:1920
+ motes.visible=!adaptiveLow&&cfg.quality!==1
+ resize();dirty=true
 }
 function clearInput(){tap=held=zoom=sprinting=duck=reloadRequest=false;keys={};fingers={};jx=jy=0;runPose=compression=0;$('stick').style.transform=''}
 function resetFX(){
@@ -2433,7 +2445,7 @@ function setup(){
   if(!o.isMesh||calibrated.has(o.material))return
   let m=o.material;calibrated.add(m)
   m.envMapIntensity=m.name==='Stock'?.23:m.name==='Barrel'?.5:.37
-  for(let t of [m.map,m.normalMap,m.roughnessMap])if(t)t.anisotropy=Math.min(8,R.capabilities.getMaxAnisotropy())
+  for(let t of [m.map,m.normalMap,m.roughnessMap])if(t)t.anisotropy=Math.min(small277?2:8,R.capabilities.getMaxAnisotropy())
   if(m.name==='Body'||m.name==='Barrel'||m.name==='Magazine'){
    m.roughness=m.name==='Magazine'?1.:.935
    m.metalness=m.name==='Barrel'?.89:.835
@@ -2612,17 +2624,24 @@ function update(dt,now){
  observe(dt,now)
 }
 let slowIntervals=0,fastIntervals=0,adaptiveLow=false
+
 function adjustQuality(fps){
- slowIntervals=fps<33?slowIntervals+1:0;fastIntervals=fps>52?fastIntervals+1:0
- let old=cap
+ if(cfg.quality===2)return
+ const old=cap,auto=cfg.quality===0
+ const ceiling=cfg.quality===3?640:cfg.quality===1?960:small277?960:touch?1690:2220
+ slowIntervals=fps<27?slowIntervals+1:0
+ fastIntervals=fps>=(cap<840?39:53)?fastIntervals+1:0
+ // Avoid reacting to a single stall. Recover slowly after sustained headroom.
  if(slowIntervals>=2){
- if(cap<=890&&fps<25)adaptiveLow=true
- cap=Math.max(840,cap-128);slowIntervals=0
- }else if(fastIntervals>=3){
- if(adaptiveLow)adaptiveLow=false
- else cap=Math.min(touch?1690:2220,cap+80)
- fastIntervals=0
+  cap=Math.max(480,Math.floor(cap*(fps<18?.68:.86)/16)*16)
+  if(cap<=840||fps<20)adaptiveLow=true
+  slowIntervals=0
+ }else if(fastIntervals>=6){
+  if(auto&&adaptiveLow&&!small277&&cap>=960)adaptiveLow=false
+  else cap=Math.min(ceiling,cap+64)
+  fastIntervals=0
  }
+ motes.visible=auto&&!adaptiveLow
  if(old!==cap)resize()
 }
 function loop(t){
@@ -2630,13 +2649,13 @@ function loop(t){
  if(live&&!document.hidden){
  $('perf').hidden=!cfg.stats
  if(!frame)elapsed=t
- if(++frame>=30&&t-elapsed>660){
+ if(++frame>=8&&t-elapsed>900){
  fps=Math.round((frame-1)*1000/Math.max(1,t-elapsed));frame=0
  $('perf').textContent=fps+' FPS · '+R.domElement.width+'×'+R.domElement.height
- if(!cfg.quality)adjustQuality(fps)
+ if(active)adjustQuality(fps)
  }
  update(dt,t)
- }else{elapsed=t;frame=0}
+ }else{elapsed=t;frame=0;slowIntervals=fastIntervals=0}
  if(!document.hidden&&(live||dirty)){draw();dirty=false}
  requestAnimationFrame(loop)
 }
@@ -2661,7 +2680,7 @@ function meter275(x,z,dx,dz,range){
 function adapt275(current,target,dt){
  const stops=Math.log2(target/Math.max(.001,current))
  // Let small changes settle slowly while reacting faster to abrupt highlights.
- const rate=(stops<0?6.45:calibration270[9])*(.79+.34*smooth(Math.abs(stops)/.21))
+ const rate=(stops<0?6.45:calibration270[9])*(.73+.43*smooth(Math.abs(stops)/.19))
  return current*2**(stops*(1-Math.exp(-rate*Math.min(.075,dt))))
 }
 function illumination02(x,z){
@@ -2701,7 +2720,7 @@ async function load02(){
  const finish271=calibration270[6]/9
  const mats=spec.map(([a,b,c,glass,metalness,roughness],i)=>{
   const map=textures[a]||null
-  if(map){map.colorSpace=T.SRGBColorSpace;map.anisotropy=i<8?4:2}
+  if(map){map.colorSpace=T.SRGBColorSpace;map.anisotropy=small277?1:i<8?4:2}
   const m=new T.MeshStandardMaterial({map,normalMap:textures[b]||null,roughnessMap:textures[c]||null,metalnessMap:metalness===1?textures[c]:null,metalness,roughness,side:T.DoubleSide,transparent:glass,opacity:glass?.24:1,depthWrite:!glass})
   m.normalScale.set(i===0?.72:.61,i===0?-.72:-.61);m.forceSinglePass=true
   if(i>=8){m.vertexColors=true;m.color.setRGB(1.63,1.63,1.63)}
@@ -2737,9 +2756,11 @@ async function load02(){
     float edge=1.-.265*(1.-smoothstep(0.,.38,min(roomPos.y,2.46-roomPos.y)))*(1.-foot);
     // Indirect occlusion fades above the baseboard.
     float contact=(1.-field.a)*(1.-smoothstep(.012,.43,roomPos.y));
-    float indirect275=field.b*(.66+.34*field.g);
+    float indirect275=field.b*(.62+.38*field.g)*(1.-.32*contact);
     // Preserve contact under furniture. Keep indirect light off deeply occluded surfaces.
-    field.a*=.75+.25*field.a;
+    // Keep warm bounce out of crevices and soften the blue ambient floor.
+    field.a*=.72+.28*field.a;
+    bounce.b-=.038*contact;
     bounce+=vec3(.123,.102,.077)*field.r*field.a;
     outgoingLight*=bounce*mix(edge*(1.-.52*contact),field.a,foot);
     outgoingLight+=diffuseColor.rgb*vec3(.81,.68,.50)*indirect275*field.a*(foot+.118*(1.-foot)*edge);
