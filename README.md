@@ -8,6 +8,12 @@
 
 Una casa con poca luz, una linterna montada en el rifle y una cámara sujeta al pecho. DEAD SIGHT es un FPS táctico contra bots. Elige equipos de uno, dos o tres integrantes y gana tres rondas. **Residencia 02** es el único escenario de esta edición.
 
+## Revisión 279
+
+Se intensificó el efecto de lente y montaje corporal, con mayor separación cromática periférica, textura de sensor y viñeteado. La niebla y el fondo interior fueron oscurecidos sin bajar la intensidad de las luces principales. El haz de la linterna se estrechó y ganó potencia en el punto donde apunta.
+
+Los bots ahora mantienen una velocidad de base más alta, realizan variantes de paso y giran con más decisión al detectar o perder contacto visual. Las reacciones bruscas duran un breve intervalo y se vuelven a regular después.
+
 ## Revisión 278
 
 Los bots moderan el giro del cuerpo, buscan espacio antes de desplazarse lateralmente y retoman la ruta al perder contacto visual. La marcha hacia atrás usa pasos más cortos y el torso acompaña los giros. El audio se activa desde el toque de inicio y vuelve a intentar la reproducción si el navegador lo suspende. Se refinó el detalle de doce texturas y el relieve del yeso y las telas.
