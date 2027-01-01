@@ -1,0 +1,6 @@
+200 http://127.0.0.1:36357/basis_transcoder.js
+200 http://127.0.0.1:36357/basis_transcoder.wasm
+ENTRAR
+READY RESIDENCIA 02 {'x': 46.609375, 'y': 212.609375, 'width': 274, 'height': 39}
+4904
+[1000, [[36492, 1398128], [36492, 1398128], [36492, 786480]]]

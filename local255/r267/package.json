@@ -1,0 +1,7 @@
+{
+  "dependencies": {
+    "basisu": "^1.16.3",
+    "esbuild": "^0.28.2",
+    "three": "^0.160.0"
+  }
+}
