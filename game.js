@@ -1341,13 +1341,16 @@ const filter=new T.ShaderMaterial({
  vec2 sensor=axis*pixel.yx;
  float radial=clamp(4.*dot(sensor,sensor)/dot(pixel,pixel),0.,1.);
  float glass=grade270.x+radial*(1.-grade270.x)*(.76+.24*radial);
- vec2 pt=.5+axis*mix(1.,mix(.984+.033*min(.48,r),glass,bodyCam263),lens);
+ vec2 pt=.5+axis*mix(1.,mix(.984+.033*min(.48,r),1.-.18*radial,bodyCam263),lens);
+ float sync=fract(52.982*fract(dot(vec2(floor(gl_FragCoord.y),floor(second*8.)),vec2(.06711056,.00583715))));
+ float tear=step(.997,sync)*bodyCam263;
+ pt.x+=tear*.008*sin(second*19.);
  vec3 rgb=texture2D(frameColor,pt).rgb;
  vec3 N=texture2D(frameColor,pt+vec2(0.,pixel.y)).rgb;
  vec3 S=texture2D(frameColor,pt-vec2(0.,pixel.y)).rgb;
  vec3 E=texture2D(frameColor,pt+vec2(pixel.x,0.)).rgb;
  vec3 W=texture2D(frameColor,pt-vec2(pixel.x,0.)).rgb;
- vec2 shift259=axis*${secondMap?"(.036*r+.286*bodyCam263*radial*radial)":"(.17*r+.52*bodyCam263*radial)"}*lens;
+ vec2 shift259=axis*${secondMap?"(.045*r+.62*bodyCam263*radial*radial)":"(.19*r+.78*bodyCam263*radial)"}*lens;
  rgb.r+=dot(shift259,vec2(E.r-W.r,N.r-S.r));
  rgb.b-=dot(shift259,vec2(E.b-W.b,N.b-S.b));
  vec3 avg=(N+S+E+W)*.25;
@@ -1386,8 +1389,10 @@ const filter=new T.ShaderMaterial({
  float saturation=.92-.16*smoothstep(.73,1.,luminance);
  vec3 graded=response+(gl_FragColor.rgb-luminance)*saturation;
  float band=4.*luminance*(1.-luminance);
- graded*=1.-.105*r-bodyCam263*(.28*radial+.58*smoothstep(.67,1.,radial));
- graded+=grain*(.0019+.008*max(0.,band)+bodyCam263*.0048*(1.-luminance));
+ float staticNoise=fract(52.982*fract(dot(gl_FragCoord.xy+vec2(17.,floor(second*19.)*37.),vec2(.06711056,.00583715))))-.5;
+ graded*=1.-.105*r-bodyCam263*(.34*radial+.62*smoothstep(.62,.98,radial));
+ graded+=grain*(.0022+.009*max(0.,band)+bodyCam263*.008*(1.-luminance));
+ graded+=bodyCam263*(staticNoise*(.018+.024*(1.-luminance))+tear*.04);
  gl_FragColor.rgb=mix(gl_FragColor.rgb,clamp(graded,0.,1.),lens);
  }`
 })
@@ -1395,14 +1400,21 @@ const filter=new T.ShaderMaterial({
 const lite269=new T.ShaderMaterial({depthWrite:false,depthTest:false,uniforms:filter.uniforms,vertexShader:filter.vertexShader,fragmentShader:`
  varying vec2 vUv;
  uniform sampler2D frameColor;
- uniform float bodyCam263;
+ uniform float bodyCam263,second;
  uniform vec4 grade270;
  uniform vec2 pixel;
  void main(){
   vec2 a=vUv-.5,s=a*pixel.yx;
   float r=clamp(4.*dot(s,s)/dot(pixel,pixel),0.,1.);
-  vec2 uv=.5+a*mix(1.,grade270.x+r*(1.-grade270.x)*(.76+.24*r),bodyCam263);
+  vec2 uv=.5+a*mix(1.,1.-.18*r,bodyCam263);
+  vec2 fringe=a*(.002+.009*r)*bodyCam263;
+  float sync=fract(52.982*fract(dot(vec2(floor(gl_FragCoord.y),floor(second*8.)),vec2(.06711056,.00583715))));
+  float tear=step(.997,sync)*bodyCam263;
+  uv.x+=tear*.008*sin(second*19.);
+  vec2 safeUv=clamp(uv,vec2(.001),vec2(.999));
   vec3 col=texture2D(frameColor,uv).rgb;
+  col.r=texture2D(frameColor,clamp(safeUv+fringe,vec2(.001),vec2(.999))).r;
+  col.b=texture2D(frameColor,clamp(safeUv-fringe,vec2(.001),vec2(.999))).b;
  float peak=max(col.r,max(col.g,col.b));
  float y272=dot(col,vec3(.2126,.7152,.0722));
  float toe272=1.-smoothstep(.012,.32,y272);
@@ -1411,7 +1423,14 @@ const lite269=new T.ShaderMaterial({depthWrite:false,depthTest:false,uniforms:fi
  gl_FragColor=vec4(col,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
-  gl_FragColor.rgb*=1.-bodyCam263*(.28*r+.58*smoothstep(.67,1.,r));
+  float luminance=dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722));
+  vec2 grainCell=gl_FragCoord.xy+floor(second*24.)*vec2(71.,193.);
+  float grain=fract(52.982*fract(dot(grainCell,vec2(.06711056,.00583715))))-.5;
+  float scanline=.5+.5*sin(gl_FragCoord.y*3.14159265+second*5.4);
+  gl_FragColor.rgb+=bodyCam263*grain*(.006+.014*(1.-luminance));
+  float staticNoise=fract(52.982*fract(dot(grainCell+vec2(17.,floor(second*19.)*37.),vec2(.06711056,.00583715))))-.5;
+  gl_FragColor.rgb+=bodyCam263*(staticNoise*(.018+.024*(1.-luminance))+tear*.04);
+  gl_FragColor.rgb*=1.-bodyCam263*(.34*r+.62*smoothstep(.62,.98,r)+.009*scanline);
  }`})
 screenScene.add(new T.Mesh(new T.PlaneGeometry(2,2),filter))
 let frameDelta=1/60
@@ -1586,7 +1605,7 @@ function draw(){
  directLight();dome.position.copy(C.position);R.clear();R.render(S,C)
  if(resolved)lightPass()
  if(gun.visible){
- let weaponFov=(cfg.cinema?65:60)*(1-focus)+47*focus;if(vc.aspect!==C.aspect||vc.fov!==weaponFov){vc.aspect=C.aspect;vc.fov=weaponFov;vc.updateProjectionMatrix()}
+ let weaponFov=(cfg.cinema?75:60)*(1-focus)+47*focus;if(vc.aspect!==C.aspect||vc.fov!==weaponFov){vc.aspect=C.aspect;vc.fov=weaponFov;vc.updateProjectionMatrix()}
  let inside=secondMap||Math.abs(p.z)>4.73&&Math.abs(p.x)<6.45
  let lit=illumination02(p.x,p.z),bulb=0
  keyLight.intensity=ease(keyLight.intensity,secondMap?.72+lit*2.1:inside?.81+lit*3.2+bulb*.57:3.21,frameDelta,14)
@@ -1818,11 +1837,11 @@ function drive259(a,dt,ads){
   m.belt=target+(offset+impulse)*decay
   m.beltSpeed=((m.beltSpeed||0)-k*impulse)*decay
   const response=.31*loadSide+.69*m.belt
-  m.mountYaw=weight*(.0049*response-.00048*m.turn)
-  m.x+=weight*.0028*m.belt
-  m.roll+=weight*(.0068*response+.0036*v*sample259(t,10))
-  m.pitch+=weight*(.004*v*sample259(t,11)-.004*m.follow-.004*landing-.0012*m.belt*m.side)
-  m.y+=weight*(.007*v*sample259(t,11)-.004*landing)
+  m.mountYaw=weight*(.008*response-.0008*m.turn)
+  m.x+=weight*.0045*m.belt
+  m.roll+=weight*(.012*response+.006*v*sample259(t,10))
+  m.pitch+=weight*(.007*v*sample259(t,11)-.007*m.follow-.007*landing-.002*m.belt*m.side)
+  m.y+=weight*(.012*v*sample259(t,11)-.007*landing)
  }
  // Analytical damped oscillation of the chest strap after heel contact.
  const y0=m.strap||0,v0=m.strapV||0,falloff=Math.exp(-13*dt),sn=Math.sin(24*dt),cs=Math.cos(24*dt)
@@ -1836,13 +1855,13 @@ function drive259(a,dt,ads){
   const side=m.stepSide||1
   const sway=Math.sin(t*Math.PI*2-.185*v-.026*m.side)
   m.breathTime=(m.breathTime||0)+dt*(2.05+run*1.28)
-  m.y+=weight*(.009*v*Math.cos(4*Math.PI*t+.63)-calibration270[5]*strike+.0015*Math.sin(m.breathTime))
-  m.x+=weight*(.011*v*sway+.006*m.belt+(secondMap?.0024*settle271:.003*strike)*side)
-  m.roll+=weight*(m.strap+calibration270[8]*v*sway*(1-.22*a.duck)+(secondMap?.0043*settle271:.006*strike)*side-.004*m.belt)
-  m.pitch+=weight*(.0068*strike-.0016*m.strapV-.0057*m.follow-.00009*m.velocity+.0028*m.follow*smooth((Math.abs(m.follow)-.45)/.55)-.0046*v*Math.sin(4*Math.PI*t+.49))
-  m.mountYaw+=weight*(.0054*v*Math.sin(2*Math.PI*t+.78)-.002*m.turn)
-  m.x+=weight*(m.strap*.48-.0012*m.turn)
-  m.pitch+=weight*.00125*Math.sin(breath*.5)*(.95-.4*run)
+  m.y+=weight*(.015*v*Math.cos(4*Math.PI*t+.63)-calibration270[5]*strike*1.7+.0025*Math.sin(m.breathTime))
+  m.x+=weight*(.018*v*sway+.01*m.belt+(secondMap?.004*settle271:.005*strike)*side)
+  m.roll+=weight*(m.strap*1.5+calibration270[8]*1.7*v*sway*(1-.22*a.duck)+(secondMap?.007*settle271:.009*strike)*side-.007*m.belt)
+  m.pitch+=weight*(.011*strike-.0025*m.strapV-.009*m.follow-.00015*m.velocity+.004*m.follow*smooth((Math.abs(m.follow)-.45)/.55)-.007*v*Math.sin(4*Math.PI*t+.49))
+  m.mountYaw+=weight*(.009*v*Math.sin(2*Math.PI*t+.78)-.003*m.turn)
+  m.x+=weight*(m.strap*.72-.002*m.turn)
+  m.pitch+=weight*.002*Math.sin(breath*.5)*(.95-.4*run)
  }
  m.lag=weight*(.011*m.follow-.004*landing)
  m.step=weight*v*sample259(t,2)
@@ -1916,7 +1935,7 @@ function directLight(){
  beam269.angle=.286+.092*near275
  beam269.penumbra=.73+.12*near275
  beam269.distance=clamp(Math.min(hit+.14,reach)*1.41+.92,1.55,14)
- beam269.intensity=Math.min(68,.72+reach*reach*2.58)*(1-.39*compression)
+ beam269.intensity=Math.min(96,.9+reach*reach*3.4)*(1-.3*compression)
 }
 let flash=new T.PointLight(0xffac64,0,2.6);gun.add(flash);flash.position.set(.009,.059,-1.015)
 let flare=glow(.009,.059,-.994,.30,.25,0xffc583,0,gun)
@@ -2616,9 +2635,10 @@ function observe(dt,now){
  const rig259=drive259(p,dt,focus),speed=rig259.speed
  walk=rig259.phase*Math.PI
  let viewPoint=eyePoint(p)
- C.position.set(viewPoint.x+rig259.x*Math.cos(yaw),baseY+(p.hp>0?1.58-.5*p.duck+rig259.y:.36),viewPoint.z-rig259.x*Math.sin(yaw))
- C.rotation.set(pitch+p.rise+rig259.pitch,yaw+p.climb+rig259.mountYaw,-p.lean*.34+rig259.roll,'YXZ')
- C.fov=ease(C.fov,zoom&&!load?47:(cfg.cinema?87:74)+(p.sprint?4*cfg.motion/100:0),dt,14);C.updateProjectionMatrix()
+ const bodyMount=cfg.cinema?2.15:1
+ C.position.set(viewPoint.x+bodyMount*rig259.x*Math.cos(yaw),baseY+(p.hp>0?1.58-.5*p.duck+bodyMount*rig259.y:.36),viewPoint.z-bodyMount*rig259.x*Math.sin(yaw))
+ C.rotation.set(pitch+p.rise+bodyMount*rig259.pitch,yaw+p.climb+bodyMount*rig259.mountYaw,-p.lean*.34+bodyMount*rig259.roll,'YXZ')
+ C.fov=ease(C.fov,zoom&&!load?52:(cfg.cinema?99:74)+(p.sprint?5*cfg.motion/100:0),dt,14);C.updateProjectionMatrix()
  gun.visible=p.hp>0
  checkView();mobileShade.count=0;for(let a of game.actors)showActor(netPose(a,now),dt)
  if(mobileShade.count)mobileShade.instanceMatrix.needsUpdate=true
@@ -2728,7 +2748,7 @@ function meter275(x,z,dx,dz,range){
  const ahead=range>0?Math.min(.94,.69*range):.46
  const light=.67*illumination02(x,z)+.33*illumination02(x+dx*ahead,z+dz*ahead)
  const close=range>0?1-smooth((range-.35)/3.15):0
- return calibration270[7]*(1.185-.39*light)/(1+.123*close)
+ return calibration270[7]*(.78-.14*light)/(1+.08*close)
 }
 function adapt275(current,target,dt){
  const stops=Math.log2(target/Math.max(.001,current))
