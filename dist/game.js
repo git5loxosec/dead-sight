@@ -1221,7 +1221,8 @@ function plantBoot(b,a,side,sign,point){
   else{
    lock.time+=b.poseDt||.016
    const dx=lock.x-pivot.x,dz=lock.z-pivot.z
-   const w=(1-smooth(lock.time/0.3))*(1-smooth((dx*dx+dz*dz)/0.052))*(1-smooth(lift/.037))
+   const reach=1-smooth((dx*dx+dz*dz)/0.10166666666666667)
+   const w=(1-smooth((lock.time-0.01)/0.29))*reach*reach*(1-smooth((lift-0.001)/0.036))
    pivot.x+=dx*w;pivot.z+=dz*w
   }
  }
@@ -1946,6 +1947,9 @@ function showActor(a,dt){
  const lateral=a.vx*Math.cos(a.yaw)-a.vz*Math.sin(a.yaw)
  const turnRate=clamp(angle(a.yaw-(b.lastYaw267??a.yaw))/Math.max(dt,.001),-4,4)
  b.lastYaw267=a.yaw
+ // Independent pelvic loading and shoulder counterbalance, evaluated only on visible rigs.
+ const gaitLoad=sample259(b.gait257,1)*smooth(velocity/1.75)*(1-.48*a.duck)
+ b.sway268=ease(b.sway268||0,.015*gaitLoad+.006*lateral,dt,14)
  b.twist267=ease(b.twist267||0,clamp(-.047*lateral-.029*turnRate,-.23,.23),dt,11)
  b.brake267=ease(b.brake267||0,clamp(((b.lastSpeed267??velocity)-velocity)/Math.max(dt,.001),-12,12)*.005,dt,10)
  b.lastSpeed267=velocity
@@ -1984,7 +1988,9 @@ function showActor(a,dt){
  b.rig.Neck.rotateY(-.21*b.twist267)
  b.rig.Spine.rotateX(-b.brake267);b.chest.rotateX(.72*b.brake267)
  b.rig.Neck.rotateY(-.033*transfer)
- b.rig.Spine.rotateZ(.023*transfer)
+ b.rig.Spine.rotateZ(.023*transfer+b.sway268)
+ b.rig.Spine1.rotateZ(-.64*b.sway268)
+ b.rig.Neck.rotateZ(-.36*b.sway268)
  b.chest.rotateX(clamp(-a.pitch,-.54,.54)+a.kick+.016*sprintMix*sample259(b.gait257,11));b.rig.Spine.rotateZ(a.lean*.91);b.rig.Spine1.rotateZ(a.lean*.64);b.rig.Neck.rotateZ(-a.lean*.77);suit(b,a,b.poseDt)}
  bootContact(a,b)
 }
@@ -2020,7 +2026,7 @@ const filter=new T.ShaderMaterial({
  vec3 S=texture2D(frameColor,pt-vec2(0.,pixel.y)).rgb;
  vec3 E=texture2D(frameColor,pt+vec2(pixel.x,0.)).rgb;
  vec3 W=texture2D(frameColor,pt-vec2(pixel.x,0.)).rgb;
- vec2 shift259=axis*r*.14*lens;
+ vec2 shift259=axis*r*(.14+.045*bodyCam263*radius263)*lens;
  rgb.r+=dot(shift259,vec2(E.r-W.r,N.r-S.r));
  rgb.b-=dot(shift259,vec2(E.b-W.b,N.b-S.b));
  vec3 avg=(N+S+E+W)*.25;
@@ -2432,7 +2438,7 @@ function sample259(t,ch){
 }
 const head259={phase:.83,travel:0,strength:0,side:0,forward:0,turn:0,heading:0,follow:0,velocity:0,shock:0,timer:0}
 function reset259(a){
- Object.assign(head259,{strap:0,strapV:0,phase:.83,travel:a.travel,strength:0,side:0,forward:0,turn:0,heading:yaw,follow:0,velocity:0,shock:0,timer:0})
+ Object.assign(head259,{strap:0,strapV:0,belt:0,beltSpeed:0,phase:.83,travel:a.travel,strength:0,side:0,forward:0,turn:0,heading:yaw,follow:0,velocity:0,shock:0,timer:0})
 }
 function drive259(a,dt,ads){
  const m=head259,ds=clamp(a.travel-m.travel,0,.37)
@@ -2477,9 +2483,16 @@ function drive259(a,dt,ads){
  m.mountYaw=0
  if(secondMap&&cfg.cinema){
   const loadSide=clamp(m.turn-turn,-3,3)*.52+lean*.47
-  m.mountYaw=weight*.005*loadSide
-  m.roll+=weight*(.007*loadSide+.0036*v*sample259(t,10))
-  m.pitch+=weight*(.004*v*sample259(t,11)-.004*m.follow-.004*landing)
+  // Sternum follows lateral acceleration through a critically damped mount.
+  const target=clamp(loadSide,-2.1,2.1),k=19,decay=Math.exp(-k*dt)
+  const offset=(m.belt||0)-target,impulse=((m.beltSpeed||0)+k*offset)*dt
+  m.belt=target+(offset+impulse)*decay
+  m.beltSpeed=((m.beltSpeed||0)-k*impulse)*decay
+  const response=.31*loadSide+.69*m.belt
+  m.mountYaw=weight*(.0049*response-.00048*m.turn)
+  m.x+=weight*.0028*m.belt
+  m.roll+=weight*(.0068*response+.0036*v*sample259(t,10))
+  m.pitch+=weight*(.004*v*sample259(t,11)-.004*m.follow-.004*landing-.0012*m.belt*m.side)
   m.y+=weight*(.007*v*sample259(t,11)-.004*landing)
  }
  // Analytical damped oscillation of the chest strap after heel contact.
@@ -3179,7 +3192,7 @@ function observe(dt,now){
  let irradiated=secondMap?illumination02(p.x,p.z):voxels[lightCell(p.x,eyeY(p),p.z)+1]/255
  let light=clamp((p.up?1.44:1.42)-irradiated*.28-Math.max(0,pitch)*.28,1.07,1.52)
  frameDelta=dt
- const target259=secondMap?1.17-irradiated*.37:.96+(light-.96)*room
+ const target259=secondMap?1.19-irradiated*.405:.96+(light-.96)*room
  R.toneMappingExposure=ease(R.toneMappingExposure,target259,dt,target259>R.toneMappingExposure?2.35:5.4)
  wind.value=clock
  if(Math.abs(p.y-baseY)>.54)baseY=p.y
