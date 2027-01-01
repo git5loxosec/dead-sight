@@ -2014,7 +2014,7 @@ const hdr=R.extensions.has('EXT_color_buffer_float')&&R.capabilities.isWebGL2
 const buffer=new T.WebGLRenderTarget(4,4,{type:hdr?T.HalfFloatType:T.UnsignedByteType,depthBuffer:true,stencilBuffer:false})
 const screenScene=new T.Scene(),screenCam=new T.OrthographicCamera(-1,1,1,-1,.01,2)
 screenCam.position.z=1
-const calibration270=[0.703053994410714, 0.8627127207053185, 0.37, 0.16181378048912437, 17.685002537591195, 0.022330038891834245]
+const calibration270=secondMap?[0.6991224373555742, 0.934635333577171, 0.5596100526512601, 0.16068309679627418, 16.85275792889297, 0.014975167942233384, 0]:[0.703053994410714, 0.8627127207053185, 0.37, 0.16181378048912437, 17.685002537591195, 0.022330038891834245]
 const filter=new T.ShaderMaterial({
  depthWrite:false,depthTest:false,uniforms:{grade270:{value:new T.Vector4(...calibration270.slice(0,4))},frameColor:{value:buffer.texture},second:{value:0},bodyCam263:{value:0},pixel:{value:new T.Vector2()},lens:{value:1}},
  vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position,1.);}`,
@@ -2038,7 +2038,7 @@ const filter=new T.ShaderMaterial({
  vec3 S=texture2D(frameColor,pt-vec2(0.,pixel.y)).rgb;
  vec3 E=texture2D(frameColor,pt+vec2(pixel.x,0.)).rgb;
  vec3 W=texture2D(frameColor,pt-vec2(pixel.x,0.)).rgb;
- vec2 shift259=axis*(.14*r+.45*bodyCam263*radial)*lens;
+ vec2 shift259=axis*${secondMap?"(.085*r+.27*bodyCam263*radial*radial)":"(.14*r+.45*bodyCam263*radial)"}*lens;
  rgb.r+=dot(shift259,vec2(E.r-W.r,N.r-S.r));
  rgb.b-=dot(shift259,vec2(E.b-W.b,N.b-S.b));
  vec3 avg=(N+S+E+W)*.25;
@@ -2052,7 +2052,7 @@ const filter=new T.ShaderMaterial({
  vec3 hi=max(rgb,max(max(N,S),max(E,W)));
  vec3 margin=(hi-lo)*0.0460929;
  // Keep detail in midtones while avoiding bright halos on railings.
- float clarity=grade270.y*(1.-.46*radial)*smoothstep(.001,.023,lum);
+ float clarity=grade270.y${secondMap?"*(1.-.38*smoothstep(.16,.55,contrast))":""}*(1.-.46*radial)*smoothstep(.001,.023,lum);
  vec3 high=clamp(rgb+detail*clarity*detailMask,lo-margin,hi+margin);
  // Steer reconstruction along the edge and protect near-black areas.
  float ns=abs(dot(N-S,Y)),ew=abs(dot(E-W,Y));
@@ -2062,6 +2062,7 @@ const filter=new T.ShaderMaterial({
  vec3 resolvedColor=mix(high,tangent,0.0250152*smoothstep(.31,.86,contrast));
  rgb=mix(rgb,resolvedColor,1.-0.6524814*(1.-smoothstep(0.,.015,lum)));
  float shadow=1.-smoothstep(.012,.32,lum);
+ ${secondMap?"shadow*=.54+.46*smoothstep(.0003,.012,lum);":""}
  float peak=max(rgb.r,max(rgb.g,rgb.b));
  rgb*= (1.+grade270.z*shadow)/(1.+grade270.w*max(peak-.63,0.));
  gl_FragColor=vec4(max(rgb,vec3(0.)),1.);
@@ -2092,7 +2093,10 @@ const lite269=new T.ShaderMaterial({depthWrite:false,depthTest:false,uniforms:fi
   vec2 uv=.5+a*mix(1.,grade270.x+r*(1.-grade270.x)*(.64+.36*r),bodyCam263);
   vec3 col=texture2D(frameColor,uv).rgb;
  float peak=max(col.r,max(col.g,col.b));
- col*=(1.+grade270.z*(1.-smoothstep(.012,.32,dot(col,vec3(.2126,.7152,.0722)))))/(1.+grade270.w*max(peak-.63,0.));
+ float y272=dot(col,vec3(.2126,.7152,.0722));
+ float toe272=1.-smoothstep(.012,.32,y272);
+ ${secondMap?"toe272*=.54+.46*smoothstep(.0003,.012,y272);":""}
+ col*=(1.+grade270.z*toe272)/(1.+grade270.w*max(peak-.63,0.));
  gl_FragColor=vec4(col,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -2491,7 +2495,7 @@ function drive259(a,dt,ads){
   m.stepSide=right?1:-1;step259(a,right)
   m.shock=(.45+.55*run)*(1-.5*a.duck)
   m.strapV=(m.strapV||0)+(right?1:-1)*.126*m.shock
-  m.timer=0
+  m.timer=secondMap?-dt*(1-(m.phase-Math.floor(m.phase))*length/Math.max(ds,.00001)):0
  }
  m.phase%=2
  m.timer+=dt
@@ -2541,13 +2545,15 @@ function drive259(a,dt,ads){
  if(cfg.cinema){
   const decay269=Math.exp(-16*m.timer)*m.shock
   const strike=decay269*Math.sin(34*m.timer)
+  // Torso catches up after a step, fading as the weapon is raised.
+  const settle271=strike*(1.-ads)*(1.-.24*a.duck)
   const side=m.stepSide||1
-  const sway=Math.sin(t*Math.PI*2)
+  const sway=Math.sin(t*Math.PI*2-(secondMap?.17*v:0))
   m.breathTime=(m.breathTime||0)+dt*(2.05+run*1.28)
   m.y+=weight*(.009*v*Math.cos(4*Math.PI*t+.63)-calibration270[5]*strike+.0015*Math.sin(m.breathTime))
-  m.x+=weight*(.012*v*sway+.006*m.belt+.003*side*strike)
-  m.roll+=weight*(m.strap+.012*v*sway+.006*side*strike-.004*m.belt)
-  m.pitch+=weight*(.009*strike-.006*m.follow-.005*v*Math.sin(4*Math.PI*t+.49))
+  m.x+=weight*(.012*v*sway+.006*m.belt+(secondMap?.0024*settle271:.003*strike)*side)
+  m.roll+=weight*(m.strap+.012*v*sway+(secondMap?.0043*settle271:.006*strike)*side-.004*m.belt)
+  m.pitch+=weight*((secondMap?.007:.009)*strike-.006*m.follow-.005*v*Math.sin(4*Math.PI*t+.49))
   m.mountYaw+=weight*(.0054*v*Math.sin(2*Math.PI*t+.78)-.002*m.turn)
   m.x+=weight*(m.strap*.48-.0012*m.turn)
   m.pitch+=weight*.00125*Math.sin(breath*.5)*(.95-.4*run)
@@ -3425,6 +3431,7 @@ async function load02(){
  field02=new Uint8Array(buf,base+light[0],light[1]).slice()
  const atlas=new T.DataTexture(field02,560,560,T.RGBAFormat)
  atlas02=atlas;atlas.minFilter=atlas.magFilter=T.LinearFilter;atlas.needsUpdate=true
+ const finish271=calibration270[6]/9
  const mats=spec.map(([a,b,c,glass,metalness,roughness],i)=>{
   const map=textures[a]||null
   if(map){map.colorSpace=T.SRGBColorSpace;map.anisotropy=i<8?4:2}
@@ -3448,6 +3455,11 @@ async function load02(){
   if(i===8||i===12||i===15){m.metalness=0;m.roughness=1}
   if(i===9||i===13||i===14){m.roughness=.89;m.normalScale.set(.38,-.38)}
   if(i===5){m.opacity=.15;m.color.setRGB(.61,.69,.71)}
+  if(m.normalMap){
+   const plaster=i===2||i===3||i===7
+   m.normalScale.multiplyScalar(plaster?.94+.46*finish271:.89+.24*finish271)
+   if(i===1||i===9||i===13||i===14)m.roughness-=.065*finish271
+  }
   m.onBeforeCompile=q=>{
    q.uniforms.bake02={value:atlas}
    q.vertexShader='varying vec3 roomPos;\n'+q.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nroomPos=position;')
@@ -3457,8 +3469,11 @@ async function load02(){
     vec3 bounce=vec3(.44,.49,.58)+vec3(field.r,.5*(field.r+field.g),field.g)*1.03;
     float edge=1.-.265*(1.-smoothstep(0.,.38,min(roomPos.y,2.46-roomPos.y)))*(1.-foot);
     // Indirect occlusion fades above the baseboard.
-    float contact=(1.-field.a)*(1.-smoothstep(.06,.72,roomPos.y));
-    outgoingLight*=bounce*mix(edge*(1.-.24*contact),field.a,foot);
+    float contact=(1.-field.a)*(1.-smoothstep(.025,.51,roomPos.y));
+    // Preserve contact under furniture. Keep indirect light off deeply occluded surfaces.
+    field.a*=.78+.22*field.a;
+    bounce+=vec3(.104,.074,.047)*field.r*field.a;
+    outgoingLight*=bounce*mix(edge*(1.-.42*contact),field.a,foot);
     outgoingLight+=diffuseColor.rgb*vec3(.81,.68,.50)*field.b*field.a*(foot+.065*(1.-foot)*edge);
     #include <opaque_fragment>`)
   }

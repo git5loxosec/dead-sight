@@ -1,0 +1,82 @@
+$('start').click();update(.016,performance.now())
+const width=160,height=80
+R.setDrawingBufferSize(width,height,1);C.aspect=2;C.fov=87;C.updateProjectionMatrix()
+cfg.cinema=true;cfg.motion=90;cfg.quality=0;adaptiveLow=false
+const samples=[],sets=[
+[.1,1.53,10.4,0,1.3,5,false],
+[7.65,1.56,-4.8,10.1,1,-2,true],
+[-3.53,1.38,9.13,-6.56,.84,10.97,true],
+[-3.4,1.5,4,-5.5,.82,6.3,false]]
+const initial=testMats.map(m=>[m.normalScale.clone(),m.roughness])
+for(let f=0;f<10;f++){
+ testMats.forEach((m,i)=>{
+  if(!m.normalMap)return
+  const factor=x=>[2,3,7].includes(i)?.94+.46*x/9:.89+.24*x/9
+  m.normalScale.copy(initial[i][0]).multiplyScalar(factor(f)/factor(calibration270[6]))
+  if([1,9,13,14].includes(i))m.roughness=initial[i][1]-.065*(f-calibration270[6])/9
+ })
+for(const [x,y,z,u,v,w,on] of sets){
+ lampOn=on;beamRange270=0
+ C.position.set(x,y,z);C.lookAt(u,v,w)
+ R.toneMappingExposure=1.19-.405*illumination02(x,z)
+ draw()
+ const pixels=hdr?new Uint16Array(width*height*4):new Uint8Array(width*height*4)
+ R.readRenderTargetPixels(buffer,0,0,width,height,pixels)
+ const tex=new T.DataTexture(pixels,width,height,T.RGBAFormat,buffer.texture.type)
+ tex.minFilter=tex.magFilter=T.LinearFilter;tex.needsUpdate=true
+ samples.push([tex,R.toneMappingExposure])
+}
+}
+const bytes=new Uint8Array(width*height*4),gl=R.getContext()
+let seed=271,best=Infinity,winner,records=[]
+const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+const low=[.676,.71,.26,.09,15,.015],high=[.737,1.07,.48,.29,23,.025]
+const init=calibration270.slice(0,6)
+function trial(i){
+ const q=init.map((v,k)=>i===0?v:i<300?low[k]+rand()*(high[k]-low[k]):clamp(winner[k]+(rand()-.5)*(high[k]-low[k])*(.03+.68*(1-i/1000)),low[k],high[k]))
+ q.push(i===0?4:(i*7+4)%10)
+ calibration270.splice(0,6,...q)
+ filter.uniforms.grade270.value.set(...q.slice(0,4))
+ filter.uniforms.second.value=0
+ let metrics=[],cost=0
+ for(const [tex,exposure] of samples.slice(q[6]*4,q[6]*4+4)){
+  filter.uniforms.frameColor.value=tex;R.toneMappingExposure=exposure
+  R.render(screenScene,screenCam)
+  gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,bytes)
+  if(gl.getError())throw Error('readback')
+  let dark=0,sat=0,mid=0,edges=0,count=0,total=0,prev=0
+  for(let y=5;y<height-5;y++)for(let x=7;x<width-7;x++){
+   const k=4*(y*width+x),l=(bytes[k]*.213+bytes[k+1]*.715+bytes[k+2]*.072)
+   dark+=l<10;sat+=l>242;mid+=l>=32&&l<160
+   if(x>7)edges+=Math.min(18,Math.max(0,Math.abs(l-prev)-2))
+   prev=l;total+=l;count++
+  }
+  if(!total)throw Error('black')
+  let m=[total/count,dark/count,sat/count,mid/count,edges/count]
+  metrics.push(m)
+  const target=[32,46,53,37][metrics.length-1]
+  cost+=Math.abs(m[0]-target)*.031+3.8*m[1]+12*m[2]-.18*m[3]-.056*m[4]
+ }
+ // Simulate identical walk, braking and turn sequences for every candidate.
+ let energy=0,jerk=0,lag=0
+ for(const hz of [30,60,90,120]){
+  const a={...p,travel:0,duck:0,hp:2,up:false};yaw=0;breath=0;reset259(a)
+  let last=0,velocity=0
+  for(let j=0;j<2*hz;j++){
+   const t=j/hz
+   a.vx=2.15*Math.sin(3*t);a.vz=-3.5*clamp(3.6-2.8*t,0,1)
+   yaw=a.yaw=.86*Math.sin(3.2*t);a.travel+=Math.hypot(a.vx,a.vz)/hz
+   const m=drive259(a,1/hz,t>1.72?1:0)
+   const v=(m.y-last)*hz
+   jerk+=Math.abs(v-velocity)/4;velocity=v;last=m.y
+   energy+=(m.y*m.y+.24*m.roll*m.roll)/(8*hz);lag+=m.mountYaw*m.mountYaw/(8*hz)
+  }
+ }
+ cost+=Math.abs(Math.sqrt(energy)-.014)*24+Math.abs(Math.sqrt(lag)-.006)*39+.006*jerk
+ cost+=.15*((q[0]-.698)/.04)**2+.038*((q[1]-.91)/.22)**2+.03*((q[3]-.155)/.1)**2
+ if(!Number.isFinite(cost))throw Error('invalid')
+ if(cost<best){best=cost;winner=q}
+ records.push([i+1,cost,best,...q,energy,lag,jerk,...metrics.flat()])
+}
+window.test270=(i)=>{for(let j=i;j<i+25;j++)trial(j);return [winner,records.slice(-25)]}
+return [samples.length,hdr]
