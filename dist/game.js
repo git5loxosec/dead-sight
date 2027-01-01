@@ -1092,6 +1092,10 @@ let asset,remoteRifle
 function rifleDetails(){
  // Coordinates are measured in the aligned sight frame, in millimetres.
  const m=fittings('rifle-trim',(box,line,stud,shape)=>{
+  box(0x242629,22,-47,-718,27,16,38)
+  for(const [z,r,len,color] of [[-716,13,96,0x282b2c],[-769,18,26,0x171a1a],[-783,15,3,0xb8c4bb],[-663,14,10,0x393a39]])
+   shape(new T.CylinderGeometry(r,r,len,16),color,37,-45,z,Math.PI/2)
+  for(let j=0;j<4;j++)shape(new T.CylinderGeometry(14,14,3,14),0x131515,37,-45,-683-6*j,Math.PI/2)
   for(let side of [-1,1]){
    stud(0x242a2b,.92+8.11*side,-6.85,-496.97,2.27,1.94)
    stud(0xcac4a3,.92+8.11*side,-6.85,-495.88,1.364,.53)
@@ -1988,7 +1992,10 @@ function showActor(a,dt){
  b.rig.Neck.rotateY(-.21*b.twist267)
  b.rig.Spine.rotateX(-b.brake267);b.chest.rotateX(.72*b.brake267)
  b.rig.Neck.rotateY(-.033*transfer)
- b.rig.Spine.rotateZ(.023*transfer+b.sway268)
+ const weightShift=sample259(b.gait257,3)*smooth(velocity/1.7)*(1-.56*a.duck)
+ b.rig.Spine.rotateZ(.023*transfer+b.sway268+.017*weightShift)
+ b.rig.Spine1.rotateX(.018*weightShift+.23*b.brake267)
+ b.rig.Neck.rotateX(-.016*weightShift-.18*b.brake267)
  b.rig.Spine1.rotateZ(-.64*b.sway268)
  b.rig.Neck.rotateZ(-.36*b.sway268)
  b.chest.rotateX(clamp(-a.pitch,-.54,.54)+a.kick+.016*sprintMix*sample259(b.gait257,11));b.rig.Spine.rotateZ(a.lean*.91);b.rig.Spine1.rotateZ(a.lean*.64);b.rig.Neck.rotateZ(-a.lean*.77);suit(b,a,b.poseDt)}
@@ -2020,13 +2027,16 @@ const filter=new T.ShaderMaterial({
  vec2 optical=axis*vec2(min(1.3,pixel.y/pixel.x),min(1.3,pixel.x/pixel.y));
  float r=dot(optical,optical);
  float radius263=dot(axis,axis);
- vec2 pt=.5+axis*mix(1.,mix(.984+.033*min(.48,r),.916+.16*radius263,bodyCam263),lens);
+ vec2 sensor=axis*pixel.yx;
+ float radial=clamp(4.*dot(sensor,sensor)/dot(pixel,pixel),0.,1.);
+ float glass=.715+radial*(.193+.092*radial);
+ vec2 pt=.5+axis*mix(1.,mix(.984+.033*min(.48,r),glass,bodyCam263),lens);
  vec3 rgb=texture2D(frameColor,pt).rgb;
  vec3 N=texture2D(frameColor,pt+vec2(0.,pixel.y)).rgb;
  vec3 S=texture2D(frameColor,pt-vec2(0.,pixel.y)).rgb;
  vec3 E=texture2D(frameColor,pt+vec2(pixel.x,0.)).rgb;
  vec3 W=texture2D(frameColor,pt-vec2(pixel.x,0.)).rgb;
- vec2 shift259=axis*r*(.14+.045*bodyCam263*radius263)*lens;
+ vec2 shift259=axis*(.14*r+.45*bodyCam263*radial)*lens;
  rgb.r+=dot(shift259,vec2(E.r-W.r,N.r-S.r));
  rgb.b-=dot(shift259,vec2(E.b-W.b,N.b-S.b));
  vec3 avg=(N+S+E+W)*.25;
@@ -2057,11 +2067,26 @@ const filter=new T.ShaderMaterial({
  float saturation=.92-.16*smoothstep(.73,1.,luminance);
  vec3 graded=response+(gl_FragColor.rgb-luminance)*saturation;
  float band=4.*luminance*(1.-luminance);
- graded*=1.-.105*r-.29*bodyCam263*smoothstep(.12,.53,r);
+ graded*=1.-.105*r-bodyCam263*(.25*radial+.57*smoothstep(.72,1.,radial));
  graded+=grain*(.003+.012*max(0.,band)+bodyCam263*.007*(1.-luminance));
  gl_FragColor.rgb=mix(gl_FragColor.rgb,clamp(graded,0.,1.),lens);
  }`
 })
+// Preserve the projection at the adaptive floor with one lookup.
+const lite269=new T.ShaderMaterial({depthWrite:false,depthTest:false,uniforms:filter.uniforms,vertexShader:filter.vertexShader,fragmentShader:`
+ varying vec2 vUv;
+ uniform sampler2D frameColor;
+ uniform float bodyCam263;
+ uniform vec2 pixel;
+ void main(){
+  vec2 a=vUv-.5,s=a*pixel.yx;
+  float r=clamp(4.*dot(s,s)/dot(pixel,pixel),0.,1.);
+  vec2 uv=.5+a*mix(1.,.715+r*(.193+.092*r),bodyCam263);
+  gl_FragColor=vec4(texture2D(frameColor,uv).rgb,1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  gl_FragColor.rgb*=1.-bodyCam263*(.25*r+.57*smoothstep(.72,1.,r));
+ }`})
 screenScene.add(new T.Mesh(new T.PlaneGeometry(2,2),filter))
 // A single low-resolution reflected view, only outdoors on the high preset.
 const puddleCam=new T.PerspectiveCamera(),puddleDir=new V()
@@ -2238,13 +2263,16 @@ function rasterSize(target,width,height,samples){
 function draw(){
  ground.geometry=(adaptiveLow||cfg.quality===1)?terrainLow257:terrainHigh257
  if(!secondMap)waterPass();else cull02()
- let film=(cfg.cinema||cfg.quality===2)&&cfg.quality!==1&&hdr&&(!adaptiveLow||cfg.quality===2)
- let resolved=!secondMap&&film&&(cfg.quality===2||!live&&!active||!touch&&!adaptiveLow&&cap>=1580)
+ const optic=active&&cfg.cinema
+ let film=optic||((cfg.cinema||cfg.quality===2)&&cfg.quality!==1&&hdr&&(!adaptiveLow||cfg.quality===2))
+ const cheap=optic&&(cfg.quality===1||adaptiveLow||!hdr)
+ screenScene.children[0].material=cheap?lite269:filter
+ let resolved=!secondMap&&film&&!cheap&&(cfg.quality===2||!live&&!active||!touch&&!adaptiveLow&&cap>=1580)
  if(film){
  let w=R.domElement.width,h=R.domElement.height
  let modelSamples=resolved&&active&&cfg.quality===2&&w*h<(touch?1050000:2190000)?aaLimit:0
  rasterSize(buffer,w,h,modelSamples)
- filter.uniforms.bodyCam263.value=secondMap&&active&&cfg.cinema?1-.86*focus:0;filter.uniforms.second.value=performance.now()*.001;filter.uniforms.lens.value=cfg.cinema?1:0;filter.uniforms.pixel.value.set(1/buffer.width,1/buffer.height)
+ filter.uniforms.bodyCam263.value=optic?1-.77*focus:0;filter.uniforms.second.value=performance.now()*.001;filter.uniforms.lens.value=cfg.cinema?1:0;filter.uniforms.pixel.value.set(1/buffer.width,1/buffer.height)
  if(resolved){
   rasterSize(fieldTarget,w,h,w*h<(touch?1250000:2250000)?aaLimit:0)
  }else if(fieldTarget.width>4)rasterSize(fieldTarget,4,4,0)
@@ -2254,10 +2282,10 @@ function draw(){
   rasterSize(buffer,4,4,0)
   rasterSize(fieldTarget,4,4,0)
  }
- dome.position.copy(C.position);R.clear();R.render(S,C)
+ directLight();dome.position.copy(C.position);R.clear();R.render(S,C)
  if(resolved)lightPass()
  if(gun.visible){
- let weaponFov=60-13*focus;if(vc.aspect!==C.aspect||vc.fov!==weaponFov){vc.aspect=C.aspect;vc.fov=weaponFov;vc.updateProjectionMatrix()}
+ let weaponFov=(cfg.cinema?65:60)*(1-focus)+47*focus;if(vc.aspect!==C.aspect||vc.fov!==weaponFov){vc.aspect=C.aspect;vc.fov=weaponFov;vc.updateProjectionMatrix()}
  let inside=secondMap||Math.abs(p.z)>4.73&&Math.abs(p.x)<6.45
  let j=lightCell(p.x,eyeY(p),p.z),lit=secondMap?illumination02(p.x,p.z):inside?voxels[j+1]/255:1,bulb=!secondMap&&inside?voxels[j+3]/255:0
  keyLight.intensity=ease(keyLight.intensity,secondMap?.72+lit*2.1:inside?.81+lit*3.2+bulb*.57:3.21,frameDelta,14)
@@ -2438,7 +2466,7 @@ function sample259(t,ch){
 }
 const head259={phase:.83,travel:0,strength:0,side:0,forward:0,turn:0,heading:0,follow:0,velocity:0,shock:0,timer:0}
 function reset259(a){
- Object.assign(head259,{strap:0,strapV:0,belt:0,beltSpeed:0,phase:.83,travel:a.travel,strength:0,side:0,forward:0,turn:0,heading:yaw,follow:0,velocity:0,shock:0,timer:0})
+ Object.assign(head259,{strap:0,strapV:0,belt:0,beltSpeed:0,stepSide:1,breathTime:0,phase:.83,travel:a.travel,strength:0,side:0,forward:0,turn:0,heading:yaw,follow:0,velocity:0,shock:0,timer:0})
 }
 function drive259(a,dt,ads){
  const m=head259,ds=clamp(a.travel-m.travel,0,.37)
@@ -2449,7 +2477,7 @@ function drive259(a,dt,ads){
  m.phase+=ds/length
  if(Math.floor(m.phase)!==old&&a.hp>0){
   const right=Math.floor(m.phase)%2===1
-  step259(a,right)
+  m.stepSide=right?1:-1;step259(a,right)
   m.shock=(.45+.55*run)*(1-.5*a.duck)
   m.strapV=(m.strapV||0)+(right?1:-1)*.126*m.shock
   m.timer=0
@@ -2481,7 +2509,7 @@ function drive259(a,dt,ads){
  m.pitch=weight*(.004*v*sample259(t,2)-.003*m.follow-.003*landing+.00085*Math.cos(breath))
  // Relative spring response of a sternum mount during turns and braking.
  m.mountYaw=0
- if(secondMap&&cfg.cinema){
+ if(cfg.cinema){
   const loadSide=clamp(m.turn-turn,-3,3)*.52+lean*.47
   // Sternum follows lateral acceleration through a critically damped mount.
   const target=clamp(loadSide,-2.1,2.1),k=19,decay=Math.exp(-k*dt)
@@ -2500,7 +2528,16 @@ function drive259(a,dt,ads){
  m.strap=falloff*(y0*cs+(v0+13*y0)*sn/24)
  m.strapV=falloff*(v0*cs-(745*y0+13*v0)*sn/24)
  if(cfg.cinema){
-  m.roll+=weight*m.strap
+  const decay269=Math.exp(-16*m.timer)*m.shock
+  const strike=decay269*Math.sin(34*m.timer)
+  const side=m.stepSide||1
+  const sway=Math.sin(t*Math.PI*2)
+  m.breathTime=(m.breathTime||0)+dt*(2.05+run*1.28)
+  m.y+=weight*(.009*v*Math.cos(4*Math.PI*t+.63)-.018*strike+.0015*Math.sin(m.breathTime))
+  m.x+=weight*(.012*v*sway+.006*m.belt+.003*side*strike)
+  m.roll+=weight*(m.strap+.012*v*sway+.006*side*strike-.004*m.belt)
+  m.pitch+=weight*(.011*strike-.006*m.follow-.005*v*Math.sin(4*Math.PI*t+.49))
+  m.mountYaw+=weight*(.006*v*Math.sin(2*Math.PI*t+.78)-.002*m.turn)
   m.x+=weight*(m.strap*.48-.0012*m.turn)
   m.pitch+=weight*.00125*Math.sin(breath*.5)*(.95-.4*run)
  }
@@ -2531,13 +2568,16 @@ function arms(dt,motion){
  gun.position.x+=.004*head259.shoulder*(1-pose)
  gun.rotation.y-=.005*head259.shoulder*(1-pose)
  gun.position.z+=head259.lag*(1-pose)
- gun.rotation.z-=head259.roll*(1-pose)*.65
+ gun.rotation.z-=head259.roll*(1-pose)*.84
+ gun.rotation.x-=head259.pitch*.58*(1-pose)
+ gun.rotation.y-=head259.mountYaw*.64*(1-pose)
+ gun.position.y-=head259.y*.23*(1-pose)
  gun.rotation.x+=(.0028*Math.cos(breath-.32)-.0032*Math.sin(2*walk)*stride)*sway*(1-pose)
  gun.position.z+=.0035*Math.sin(breath-.47)*sway*(1-pose)
  let eye=eyePoint(p),cp=Math.cos(pitch),space=trace(eye.x,eye.y,eye.z,-Math.sin(yaw)*cp,Math.sin(pitch),-Math.cos(yaw)*cp,1.16).d
  let near=smooth((1.04-space)/.76)
  compression=ease(compression,near,dt,near>compression?27:12)
- let lower=compression*(1-focus)
+ let lower=compression*(1-.69*focus)
  gun.position.z+=lower*.067;gun.position.y-=lower*.052
  gun.rotation.x-=lower*.47;gun.rotation.y+=lower*.24
  gripPose(support.palm,true,reach,pull,bolt,arc);gripPose(trigger.palm,false)
@@ -2548,6 +2588,27 @@ function arms(dt,motion){
  a.arm.scale.y=v.length();a.arm.quaternion.setFromUnitVectors(new V(0,1,0),v.normalize())
  }}
 
+let lampOn=true
+const beam269=new T.SpotLight(0xfff3da,0,13,.35,.78,1.65)
+S.add(beam269,beam269.target)
+const beamDirection=new V()
+function switchLamp(){
+ if(!live)return
+ lampOn=!lampOn
+ $('lamp269').setAttribute('aria-pressed',String(lampOn))
+ sound(lampOn?2850:1660,.058,.15,.16)
+}
+$('lamp269').onclick=switchLamp
+function directLight(){
+ if(!active||!gun.visible||!lampOn){beam269.intensity=0;return}
+ const v=beamDirection.set(.026*(1-focus)-.21*gun.rotation.y,-.035*(1-focus)+.68*gun.rotation.x+.077*focus,-1).normalize().applyQuaternion(C.quaternion)
+ beam269.position.set(.095,-.09,-.17).applyQuaternion(C.quaternion).add(C.position)
+ const {x,y,z}=beam269.position
+ const hit=trace(x,y,z,v.x,v.y,v.z,13).d
+ beam269.target.position.copy(beam269.position).addScaledVector(v,6)
+ beam269.distance=clamp(hit*1.55+1,2,14)
+ beam269.intensity=Math.min(32,3.6+hit*hit*1.68)*(1-.46*compression)
+}
 let flash=new T.PointLight(0xffac64,0,2.6);gun.add(flash);flash.position.set(.009,.059,-1.015)
 let flare=glow(.009,.059,-.994,.30,.25,0xffc583,0,gun)
 let litShot=false
@@ -2581,7 +2642,10 @@ function contacts259(){
   return b
  })
  const tap=ac.createDelay(.2),dull=ac.createBiquadFilter(),send=ac.createGain()
- tap.delayTime.value=.063;dull.frequency.value=1840;send.gain.value=.12
+ const early=ac.createDelay(.2),bounce=ac.createGain(),diffuse=ac.createBiquadFilter()
+ early.delayTime.value=.031;diffuse.frequency.value=1280;bounce.gain.value=.056
+ tap.connect(early).connect(diffuse).connect(bounce).connect(master)
+ tap.delayTime.value=secondMap?.043:.063;dull.frequency.value=1840;send.gain.value=.12
  tap.connect(dull).connect(send).connect(master);echo259={tap,send}
  air259=sound(1050,0,.006,-.36)
 }
@@ -2598,9 +2662,11 @@ function step259(a,right){
  foot.start()
 }
 
-function sound(freq,time,level,pan=0){if(!ac||ac.state==="closed")return;let a=ac.createBufferSource(),f=ac.createBiquadFilter(),v=ac.createGain(),s=ac.createStereoPanner();a.buffer=noise;a.loop=true;f.frequency.value=freq;s.pan.value=pan;v.gain.value=level;a.connect(f).connect(v).connect(s).connect(master);if(time&&level>.4&&echo259)s.connect(echo259.tap);a.start(0,Math.random()*2.5);if(time){v.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+time);a.stop(ac.currentTime+time)}return {v,f,s}}
+function sound(freq,time,level,pan=0){if(!ac||ac.state==="closed")return;let a=ac.createBufferSource(),f=ac.createBiquadFilter(),v=ac.createGain(),s=ac.createStereoPanner();a.buffer=noise;a.loop=true;f.frequency.value=freq;s.pan.value=pan;const now=ac.currentTime;v.gain.value=level
+ if(time){v.gain.setValueAtTime(.0001,now);v.gain.linearRampToValueAtTime(Math.max(.0001,level),now+.002)}
+ a.connect(f).connect(v).connect(s).connect(master);if(time&&level>.4&&echo259)s.connect(echo259.tap);a.start(0,Math.random()*2.5);if(time){v.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+time);a.stop(ac.currentTime+time)}return {v,f,s}}
 function audio(){if(!window.AudioContext)return
- if(!ac){ac=new AudioContext();master=ac.createGain();limiter=ac.createDynamicsCompressor();limiter.threshold.value=-12;limiter.ratio.value=8;master.connect(limiter).connect(ac.destination);noise=ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate);let d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;air=sound(310,0,.085);contacts259()}master.gain.value=cfg.volume/100;ac.resume().catch(()=>{})}
+ if(!ac){ac=new AudioContext();master=ac.createGain();limiter=ac.createDynamicsCompressor();limiter.threshold.value=-12;limiter.ratio.value=8;limiter.attack.value=.003;limiter.release.value=.14;limiter.knee.value=9;master.connect(limiter).connect(ac.destination);noise=ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate);let d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;air=sound(310,0,.085);contacts259()}master.gain.value=cfg.volume/100;ac.resume().catch(()=>{})}
 const burst=new T.PointLight(0xffaf66,0,3.6);S.add(burst)
 const smoke=Array.from({length:7},()=>glow(0,0,0,.22,.2,0xb5bec2,0))
 for(const m of smoke){
@@ -2687,8 +2753,8 @@ function react(e){
  impact(e)
  let occluded=!mine&&!visible(p,b),room=secondMap||Math.abs(b.x)<6.3&&Math.abs(b.z)>4.9
  sound(occluded?800:3700,.19,(occluded?.19:.49)/(1+d*.31),pan)
- sound(240,room?.49:.345,1.34/(1+d*.22),pan)
- sound(room?1230:670,room?.66:.44,.156/(1+.2*d),-pan*.72)
+ sound(occluded?175:240,room?.40:.315,(occluded?.49:1.12)/(1+d*.22),pan)
+ sound(room?1230:670,room?.54:.39,(occluded?.046:.126)/(1+.2*d),-pan*.72)
  if(!mine&&e.hit!==p.id&&whizz(e,C.position))sound(5800,.105,.18,-pan)
  if(mine){if(touch&&cfg.haptic)navigator.vibrate?.(12);eject();kick=.057;muzzlePulse()
  if(e.hit!=null&&game.actors[e.hit].team!==p.team){$('hit').style.opacity=1;$('hit').style.color=e.kill?'#ff6035':'white'}}
@@ -2774,8 +2840,15 @@ function steps(a,b){
  let d=dist(p,a);if(d>14)return
  let muffled=!visible(p,a),pan=clamp(((a.x-p.x)*Math.cos(yaw)-(a.z-p.z)*Math.sin(yaw))/(d||1),-1,1)
  let wood=secondMap||Math.abs(a.z)>4.8&&Math.abs(a.x)<6.7,level=(a.slow?.084:a.sprint?.55:.32)*(muffled?.38:1)/(1+d*.65)
- sound((wood?380:810)*(muffled?.61:1),.21,level,pan)
- sound(wood?170:3400,.088,level*(wood?.78:.31),pan)
+ if(!ac||!bank259||ac.state!=='running')return
+ const source=ac.createBufferSource(),gain=ac.createGain(),stereo=ac.createStereoPanner()
+ source.buffer=bank259[(wood?0:3)+Math.floor(Math.random()*3)]
+ source.playbackRate.value=.94+Math.random()*.1+(a.sprint?.08:0)
+ gain.gain.value=level*.82;stereo.pan.value=pan
+ if(muffled){const low=ac.createBiquadFilter();low.frequency.value=710;source.connect(low).connect(gain)}
+ else source.connect(gain)
+ gain.connect(stereo).connect(master);if(wood)stereo.connect(echo259.tap)
+ source.start()
 }
 
 /* section online */
@@ -2968,13 +3041,13 @@ function input(){
  if(touch){$('ads').classList.toggle('lit',zoom);$('run').classList.toggle('lit',sprinting);$('crouch').classList.toggle('lit',duck)}
  return {x:jx+Number(!!keys.KeyD)-Number(!!keys.KeyA),z:jy+Number(!!keys.KeyS)-Number(!!keys.KeyW),yaw,pitch,slow:!!keys.AltLeft||Math.hypot(jx,jy)>.05&&Math.hypot(jx,jy)<.48,lean:Number(!!keys.KeyE)-Number(!!keys.KeyQ),fire:held||tap,single,ads:zoom,duck:duck||!!keys.ControlLeft,sprint:(cfg.autoRun&&jy<-.94)||sprinting||!!keys.ShiftLeft,reload:reloadRequest}}
 onkeydown=e=>{if(!live)return;keys[e.code]=1;if(e.repeat)return
- if(e.code==='KeyB')single=!single;if(e.code==='KeyR')reloadRequest=true;if(e.code==='KeyC')duck=!duck;if(e.code==='Escape')pauseGame();if(e.code==='Space')cycle()}
+ if(e.code==='KeyF')switchLamp();if(e.code==='KeyB')single=!single;if(e.code==='KeyR')reloadRequest=true;if(e.code==='KeyC')duck=!duck;if(e.code==='Escape')pauseGame();if(e.code==='Space')cycle()}
 onkeyup=e=>delete keys[e.code];oncontextmenu=e=>e.preventDefault()
 onmousemove=e=>{if(live&&document.pointerLockElement)look(e.movementX,e.movementY)}
 document.onpointerlockchange=()=>{if(!touch&&live&&!document.pointerLockElement)pauseGame()}
 $('hud').onpointerdown=e=>{
  let id=e.target.id;if(id==='stick')id='pad'
- if(id==='pause'||id==='watch'||id==='ammo')return
+ if(id==='lamp269'||id==='pause'||id==='watch'||id==='ammo')return
  if(!editing&&e.pointerType==='mouse'){
  if(!document.pointerLockElement){e.target.setPointerCapture(e.pointerId);fingers[e.pointerId]={id:'drag',x:e.clientX,y:e.clientY}}if(e.button===0)tap=held=true;if(e.button===2)zoom=true;return}
  if(!editing&&cfg.floating&&id==='hud'&&(cfg.left?e.clientX>innerWidth*.65:e.clientX<innerWidth*.35)&&e.clientY>innerHeight*.36&&!Object.values(fingers).some(f=>f.id==='pad')){
@@ -3021,7 +3094,7 @@ function lobby(){
  gun.visible=false
  if(!portrait){
  let a=spawn(1)[1]
- Object.assign(a,{x:1.23,z:7.5,yaw:Math.PI-.48,ads:false,pitch:-.115})
+ Object.assign(a,{x:secondMap?.38:1.23,z:secondMap?9.92:7.5,yaw:Math.PI-.48,ads:false,pitch:-.115})
  portrait={...a};portrait.isPortrait=true
  operator(portrait);portrait.o.position.set(a.x,.005,a.z);portrait.o.rotation.y=Math.PI+a.yaw
  portrait.o.children.find(o=>o.material===tag).visible=false
@@ -3034,9 +3107,14 @@ function lobby(){
  let narrow=innerWidth<innerHeight
  let wide=clamp(C.aspect,1.12,2.6)
  const portraitRange=narrow?1.522:1.59+clamp((1.85-C.aspect)*.47,0,.409)+.108*smooth((1.2-C.aspect)/.2)
- C.position.set(.79,1.472,7.5+portraitRange);C.fov=narrow?63:49
+ C.position.set(secondMap?-.06:.79,1.472,(secondMap?9.92:7.5)+portraitRange);C.fov=narrow?63:49
  let pan=Math.atan(.318*wide*Math.tan(C.fov*Math.PI/360))-Math.atan2(.44,portraitRange)
  C.rotation.set(narrow?-.211:-.067,narrow?-.269:pan,0,'YXZ')
+ if(secondMap){
+  C.rotation.y+=narrow?.10:.046
+  portrait.softbox.intensity=1.53
+  portrait.rim.intensity=4
+ }
  C.updateProjectionMatrix();R.toneMappingExposure=1.21;dirty=true
 }
 function stencil(){
@@ -3202,7 +3280,7 @@ function observe(dt,now){
  let viewPoint=eyePoint(p)
  C.position.set(viewPoint.x+rig259.x*Math.cos(yaw),baseY+(p.hp>0?1.58-.5*p.duck+rig259.y:.36),viewPoint.z-rig259.x*Math.sin(yaw))
  C.rotation.set(pitch+p.rise+rig259.pitch,yaw+p.climb+rig259.mountYaw,-p.lean*.34+rig259.roll,'YXZ')
- C.fov=ease(C.fov,zoom&&!load?47:(secondMap&&cfg.cinema?81:74)+(p.sprint?4*cfg.motion/100:0),dt,14);C.updateProjectionMatrix()
+ C.fov=ease(C.fov,zoom&&!load?47:(cfg.cinema?87:74)+(p.sprint?4*cfg.motion/100:0),dt,14);C.updateProjectionMatrix()
  gun.visible=p.hp>0
  checkView();mobileShade.count=0;for(let a of game.actors)showActor(netPose(a,now),dt)
  if(mobileShade.count)mobileShade.instanceMatrix.needsUpdate=true
