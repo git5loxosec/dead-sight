@@ -106,8 +106,8 @@ function aiInput(g,b,dt){
  let d=dist(b,t),facing=(-Math.sin(b.yaw)*(t.x-b.x)-Math.cos(b.yaw)*(t.z-b.z))/(d||1)
  return (d<1.6||facing>.14||t.sprint&&d<5)&&visible(b,t)
  })
- if(prior&&!a.target){a.plan=-1;a.goal=null}
- if(a.target&&prior!==a.target)a.ready=g.time+skill*(.38+.022*dist(b,a.target))+.06*(b.id%3)
+ if(prior&&!a.target){a.plan=-1;a.goal=null;a.surprise=g.time+.34;a.side=0}
+ if(a.target&&prior!==a.target){a.ready=g.time+skill*(.38+.022*dist(b,a.target))+.06*(b.id%3);a.surprise=g.time+.28}
  if(a.target){let {x,y,z,up}=a.target;a.mark={x,y,z,up};a.until=g.time+4}
  else a.ready=g.time+.65
  a.scan=g.time+.14
@@ -173,7 +173,7 @@ function aiInput(g,b,dt){
    if(b.id>c.id&&r<.72)f*=.58
   }
  }
- return {duck:!!t&&b.hp===1&&d>5,x:side+Math.sin(yaw-aim)*f,z:-Math.cos(yaw-aim)*f,yaw,pitch,fire:shoot&&!b.reload,spreadYaw:a.spreadYaw,spreadPitch:a.spreadPitch,reload:b.ammo===0||!t&&b.ammo<7&&b.reserve>0,ads:!!t}
+ return {duck:!!t&&b.hp===1&&d>5,x:side+Math.sin(yaw-aim)*f,z:-Math.cos(yaw-aim)*f,yaw,pitch,fire:shoot&&!b.reload,spreadYaw:a.spreadYaw,spreadPitch:a.spreadPitch,reload:b.ammo===0||!t&&b.ammo<7&&b.reserve>0,ads:!!t,surprise:(a.surprise||0)>g.time}
 }
 function advance(b,i,dt){
  if(Number.isFinite(i.yaw))b.yaw=angle(i.yaw)
@@ -181,12 +181,14 @@ function advance(b,i,dt){
  let x=i.x||0,z=i.z||0,d=Math.hypot(x,z),c=Math.cos(b.yaw),s=Math.sin(b.yaw)
  b.duck=ease(b.duck,+!!i.duck,dt,14);b.ads=!!i.ads&&!b.reload
  b.slow=!!i.slow;b.sprint=!b.slow&&!!i.sprint&&!b.ads&&!i.duck&&!i.fire&&z<-.4
- let speed=dt*(b.sprint?5.7:b.ads?1.96:3.65)*(1-.48*b.duck)/Math.max(1,d)
+ let speed=dt*(b.sprint?(b.human?5.7:6.35):(b.ads?(b.human?1.96:2.18):(b.human?3.65:4.12)))*(1-.48*b.duck)/Math.max(1,d)
+ if(!b.human&&i.surprise)speed*=1.14
  if(b.slow)speed*=d>.5?.44:.81
  if(!b.up&&b.y>.02){speed*=b.sprint?.63:.78;b.sprint=false}
  speed*=1-(.09*Math.abs(x)+.21*Math.max(0,z))/Math.max(1,d)
  let ox=b.x,oz=b.z
  let rate=b.human?(d<.02?30:16):(d<.02?19:12)
+ if(!b.human&&i.surprise)rate*=1.42
  let dx=(x*c+z*s)*speed/dt,dz=(z*c-x*s)*speed/dt,wx=b.vx,wz=b.vz
  b.vx=ease(wx,dx,dt,rate);b.vz=ease(wz,dz,dt,rate)
  move(b,dx*dt+(wx-b.vx)/rate,dz*dt+(wz-b.vz)/rate)
@@ -1345,7 +1347,7 @@ const filter=new T.ShaderMaterial({
  vec3 S=texture2D(frameColor,pt-vec2(0.,pixel.y)).rgb;
  vec3 E=texture2D(frameColor,pt+vec2(pixel.x,0.)).rgb;
  vec3 W=texture2D(frameColor,pt-vec2(pixel.x,0.)).rgb;
- vec2 shift259=axis*${secondMap?"(.031*r+.244*bodyCam263*radial*radial)":"(.14*r+.45*bodyCam263*radial)"}*lens;
+ vec2 shift259=axis*${secondMap?"(.036*r+.286*bodyCam263*radial*radial)":"(.17*r+.52*bodyCam263*radial)"}*lens;
  rgb.r+=dot(shift259,vec2(E.r-W.r,N.r-S.r));
  rgb.b-=dot(shift259,vec2(E.b-W.b,N.b-S.b));
  vec3 avg=(N+S+E+W)*.25;
@@ -1384,8 +1386,8 @@ const filter=new T.ShaderMaterial({
  float saturation=.92-.16*smoothstep(.73,1.,luminance);
  vec3 graded=response+(gl_FragColor.rgb-luminance)*saturation;
  float band=4.*luminance*(1.-luminance);
- graded*=1.-.105*r-bodyCam263*(.22*radial+.52*smoothstep(.67,1.,radial));
- graded+=grain*(.0017+.007*max(0.,band)+bodyCam263*.0035*(1.-luminance));
+ graded*=1.-.105*r-bodyCam263*(.28*radial+.58*smoothstep(.67,1.,radial));
+ graded+=grain*(.0019+.008*max(0.,band)+bodyCam263*.0048*(1.-luminance));
  gl_FragColor.rgb=mix(gl_FragColor.rgb,clamp(graded,0.,1.),lens);
  }`
 })
@@ -1409,7 +1411,7 @@ const lite269=new T.ShaderMaterial({depthWrite:false,depthTest:false,uniforms:fi
  gl_FragColor=vec4(col,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
-  gl_FragColor.rgb*=1.-bodyCam263*(.22*r+.52*smoothstep(.67,1.,r));
+  gl_FragColor.rgb*=1.-bodyCam263*(.28*r+.58*smoothstep(.67,1.,r));
  }`})
 screenScene.add(new T.Mesh(new T.PlaneGeometry(2,2),filter))
 let frameDelta=1/60
@@ -1911,10 +1913,10 @@ function directLight(){
  beamRange270=beamRange270?ease(beamRange270,hit,Math.min(frameDelta,.055),hit<beamRange270?32:10):hit
  const reach=Math.min(hit+.35,beamRange270)
  const near275=1-smooth((reach-.45)/2.6)
- beam269.angle=.312+.107*near275
- beam269.penumbra=.77+.13*near275
+ beam269.angle=.286+.092*near275
+ beam269.penumbra=.73+.12*near275
  beam269.distance=clamp(Math.min(hit+.14,reach)*1.41+.92,1.55,14)
- beam269.intensity=Math.min(39,.49+reach*reach*1.92)*(1-.39*compression)
+ beam269.intensity=Math.min(68,.72+reach*reach*2.58)*(1-.39*compression)
 }
 let flash=new T.PointLight(0xffac64,0,2.6);gun.add(flash);flash.position.set(.009,.059,-1.015)
 let flare=glow(.009,.059,-.994,.30,.25,0xffc583,0,gun)
@@ -2835,7 +2837,8 @@ async function load02(){
 }
 function mount02(root){
  S.add(root);sun.castShadow=false;sun.intensity=.61;skylight257.intensity=.98
- S.fog=new T.FogExp2(0x3a4549,.023)
+ S.background=new T.Color(0x69777a)
+ S.fog=new T.FogExp2(0x20272a,.038)
 }
 const cullList02=[]
 let lastX02=Infinity,lastZ02=Infinity
