@@ -1,0 +1,22 @@
+<style>
+#menu #copyGame{position:absolute;top:calc(12px + env(safe-area-inset-top));right:calc(14px + env(safe-area-inset-right));height:44px;display:flex;align-items:center;justify-content:center;gap:8px;width:132px;background:#091015dc;color:#f1f6f6;border:1px solid #dcebf356;border-radius:3px;font:600 15px Barlow,sans-serif;cursor:pointer}
+#menu #copyGame:hover,#menu #copyGame:focus-visible{border-color:#ff754a}
+#menu #copyGame svg{color:#ff875c}
+#menu #manualLink{position:absolute;top:calc(62px + env(safe-area-inset-top));right:14px;width:min(84vw,360px);padding:10px;background:#111b22;color:white;z-index:5}
+</style>
+<button type="button" id="copyGame" title="Copiar enlace del mapa" aria-label="Compartir juego, copiar enlace"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="5" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8 10 7-4M8 14l7 4"/></svg><span aria-live="polite">Compartir</span></button>
+<input readonly hidden id="manualLink" aria-label="Enlace del juego para copiar">
+<script>
+(()=>{
+ const button=document.getElementById('copyGame'),field=document.getElementById('manualLink'),label=button.querySelector('span')
+ let timer
+ button.onclick=async()=>{
+  clearTimeout(timer)
+  const url='https://git5loxosec.github.io/dead-sight/?map='+(new URL(location.href).searchParams.get('map')==='2'?'2':'1')
+  try{await navigator.clipboard.writeText(url);field.hidden=true;label.textContent='Copiado'}
+  catch{field.value=url;field.hidden=false;field.focus();field.select();label.textContent='Copiar enlace'}
+  timer=setTimeout(()=>label.textContent='Compartir',2200)
+ }
+ field.onblur=()=>{field.hidden=true}
+})()
+</script>
