@@ -101,10 +101,12 @@ function aiInput(g,b,dt){
  if(a.scan<=g.time||(!a.goal&&!a.target)){
  let foes=g.actors.filter(t=>t.hp>0&&t.team!=b.team).sort((x,y)=>dist(x,b)-dist(y,b))
  const prior=a.target
+ if(prior?.hp>0&&foes.includes(prior)&&dist(b,prior)<1.32*dist(b,foes[0]))foes.unshift(foes.splice(foes.indexOf(prior),1)[0])
  a.target=foes.find(t=>{
  let d=dist(b,t),facing=(-Math.sin(b.yaw)*(t.x-b.x)-Math.cos(b.yaw)*(t.z-b.z))/(d||1)
  return (d<1.6||facing>.14||t.sprint&&d<5)&&visible(b,t)
  })
+ if(prior&&!a.target){a.plan=-1;a.goal=null}
  if(a.target&&prior!==a.target)a.ready=g.time+skill*(.38+.022*dist(b,a.target))+.06*(b.id%3)
  if(a.target){let {x,y,z,up}=a.target;a.mark={x,y,z,up};a.until=g.time+4}
  else a.ready=g.time+.65
@@ -118,7 +120,7 @@ function aiInput(g,b,dt){
  }
  if(a.mark&&(a.until<g.time||dist(b,a.mark)<.4&&b.up===a.mark.up))a.mark=null
  if(!a.track||g.time-a.track.when>1.45){
- if(a.track&&dist(a.track,b)<.27){a.idx=((a.idx||0)+1)%9;a.mark=null;a.detour=true}
+ if(a.track&&dist(a.track,b)<.27){a.idx=((a.idx||0)+1)%patrol02[(b.id>>1)%3].length;a.mark=null;a.detour=true}
  else a.detour=false
  a.track={x:b.x,z:b.z,when:g.time}
  }
@@ -133,22 +135,45 @@ function aiInput(g,b,dt){
  }
  let t=a.target?.hp>0?a.target:null,v=t||a.goal
  if(!v)return {}
- let d=dist(b,v)||.001,dx=v.x-b.x+(t?.lean||0)*Math.cos(v.yaw||0),dz=v.z-b.z-(t?.lean||0)*Math.sin(v.yaw||0),aim=Math.atan2(-dx,-dz),yaw=b.yaw+angle(aim-b.yaw)*(1-Math.exp(-13*dt))
+ let d=dist(b,v)||.001,dx=v.x-b.x+(t?.lean||0)*Math.cos(v.yaw||0),dz=v.z-b.z-(t?.lean||0)*Math.sin(v.yaw||0),aim=Math.atan2(-dx,-dz),yaw=b.yaw+clamp(angle(aim-b.yaw)*(1-Math.exp(-(t?12:8)*dt)),-5.4*dt,5.4*dt)
  let shoot=!!t&&a.ready<=g.time&&Math.abs(angle(yaw-aim))<.12
  if(shoot)shoot=visible(b,t,.23)&&!g.actors.some(c=>{
  if(c===b||c.team!==b.team||!c.hp)return false
  let k=((c.x-b.x)*dx+(c.z-b.z)*dz)/(d*d)
  return k>0&&k<1&&Math.abs(eyeY(c)-eyeY(b)-(eyeY(t)-eyeY(b))*k)<.8&&Math.hypot(c.x-b.x-dx*k,c.z-b.z-dz*k)<.33
  })
- let pitch=t?Math.atan2(eyeY(t)-eyeY(b)-.27,d):0
- if(shoot){a.burst=(a.burst||0)+1
+ let pitch=ease(b.pitch,t?Math.atan2(eyeY(t)-eyeY(b)-.27,d):0,dt,14)
+ if(shoot&&b.ammo&&!b.reload){a.burst=(a.burst||0)+1
  let quick=a.burst%3===1&&d>4
  a.ready=g.time+(quick?.18:.52+Math.random()*.41)
  let error=skill*(.092+.40/(d+1))
- yaw+=(Math.random()-.5)*error;pitch+=(Math.random()-.5)*error*.68}
- let f=t?(d>8?.46:0):Math.min(.8,d/(dt*4))
- let side=t&&d>3&&!b.up&&b.y===0?Math.sin(g.time*2.4+b.id*5)*.47:0
- return {duck:!!t&&b.hp===1&&d>5,x:side+Math.sin(yaw-aim)*f,z:-Math.cos(yaw-aim)*f,yaw,pitch,fire:shoot,reload:b.ammo===0||!t&&b.ammo<7&&b.reserve>0,ads:!!t}
+ a.spreadYaw=(Math.random()-.5)*error;a.spreadPitch=(Math.random()-.5)*error*.68}
+ // Choose a clear lateral step and commit to it instead of oscillating.
+ let f=t?(b.reload||d<1.55?-.43:d>8?.44:0):Math.min(a.mark?.84:.74,d/(dt*4))*(.36+.64*Math.max(0,Math.cos(yaw-aim)))
+ let side=0
+ if(t){
+  if(!(a.stepUntil>g.time)){
+   const sign=Math.random()<.5?-1:1
+   a.side=0
+   for(const dir of [sign,-sign]){
+    const q={...b,x:b.x+.83*dir*Math.cos(yaw),z:b.z-.83*dir*Math.sin(yaw)}
+    if(segment(b,q)&&!g.actors.some(p=>p!==b&&p.hp&&dist(p,q)<.68)){a.side=dir;break}
+   }
+   a.stepUntil=g.time+.76+Math.random()*.62
+   a.stop=a.stepUntil-.28-Math.random()*.22
+  }
+  if(g.time<a.stop)side=a.side*(b.reload?.65:.41)
+ }else a.stepUntil=0
+ // Yield space to nearby teammates, keeping the forward route through doors.
+ for(const c of g.actors)if(c!==b&&c.hp&&c.team===b.team){
+  const r=dist(c,b)
+  if(r<1.05){
+   const across=(b.x-c.x)*Math.cos(yaw)-(b.z-c.z)*Math.sin(yaw)
+   side+=Math.sign(across||(b.id-c.id))*(1.05-r)*.68
+   if(b.id>c.id&&r<.72)f*=.58
+  }
+ }
+ return {duck:!!t&&b.hp===1&&d>5,x:side+Math.sin(yaw-aim)*f,z:-Math.cos(yaw-aim)*f,yaw,pitch,fire:shoot&&!b.reload,spreadYaw:a.spreadYaw,spreadPitch:a.spreadPitch,reload:b.ammo===0||!t&&b.ammo<7&&b.reserve>0,ads:!!t}
 }
 function advance(b,i,dt){
  if(Number.isFinite(i.yaw))b.yaw=angle(i.yaw)
@@ -161,7 +186,7 @@ function advance(b,i,dt){
  if(!b.up&&b.y>.02){speed*=b.sprint?.63:.78;b.sprint=false}
  speed*=1-(.09*Math.abs(x)+.21*Math.max(0,z))/Math.max(1,d)
  let ox=b.x,oz=b.z
- let rate=b.human?(d<.02?30:16):32
+ let rate=b.human?(d<.02?30:16):(d<.02?19:12)
  let dx=(x*c+z*s)*speed/dt,dz=(z*c-x*s)*speed/dt,wx=b.vx,wz=b.vz
  b.vx=ease(wx,dx,dt,rate);b.vz=ease(wz,dz,dt,rate)
  move(b,dx*dt+(wx-b.vx)/rate,dz*dt+(wz-b.vz)/rate)
@@ -191,7 +216,7 @@ function shot(g,b){
  let motion=Math.min(1,Math.hypot(b.vx,b.vz)/3.6),spread=(b.ads?.00056:.0035)+motion*(b.ads?.0023:.010)
  spread*=1-.36*b.duck
  let phi=(b.shots*2.4+b.id*1.9),offset=spread*(.52+.46*Math.sin(b.shots*8.17+.24))
- let pitch=b.pitch+b.rise+Math.sin(phi)*offset,yaw=b.yaw+b.climb+Math.cos(phi)*offset
+ let pitch=b.pitch+(b.error278?.spreadPitch||0)+b.rise+Math.sin(phi)*offset,yaw=b.yaw+(b.error278?.spreadYaw||0)+b.climb+Math.cos(phi)*offset
  let cp=Math.cos(pitch),x=-Math.sin(yaw)*cp,y=Math.sin(pitch),z=-Math.cos(yaw)*cp,h=eyeY(b)
  let o=eyePoint(b),r=trace(o.x,h,o.z,x,y,z),hit=null
  for(let t of g.actors)if(t!==b&&t.hp>0){
@@ -230,7 +255,7 @@ function tick(g,inputs,dt){
  advance(b,i,dt)
  if(i.fire&&(!i.single||!b.pressed)&&b.ammo&&!b.reload&&g.time+1e-7>=b.next){
  b.next=Math.max(b.next,g.time-dt+1e-6)+.125
- fire.push(b)
+ b.error278=b.human?null:i;fire.push(b)
  }
  b.pressed=!!i.fire
  }
@@ -1143,7 +1168,7 @@ for(let clip of asset.animations)if(clip.name!='TPose')b.actions[clip.name]=mixe
 mixer.update(0)
 mesh(o,ball,tag,0,2.08,0,.105,.105,.105)
 b.hitbox=box(o,0,0,.93,0,.51,1.86,.38);b.hitbox.visible=false;b.hitbox.userData.b=b
-b.fade=0;b.phase=0
+b.fade=0;b.phase=0;b.gait257=0
 }
 function animate(b,dt,moving,run){
  if(!b.saved)b.saved=Object.values(b.rig).map(o=>[o,o.quaternion.clone()])
@@ -1221,18 +1246,21 @@ function showActor(a,dt){
  if(!b.o.visible){b.LeftLock267=b.RightLock267=null;b.distance=a.travel;b.ground=a.y;b.phase=.12;if(!a.hp)b.fade=Math.min(1,b.fade+dt*1.85);return}
  b.webbing.visible=dist(a,p)<8.4
  for(const prop of b.gear)prop.visible=dist(a,p)<prop.userData.range
- let velocity=Math.hypot(a.vx,a.vz),moving=velocity>.13,back=a.vx*Math.sin(a.yaw)+a.vz*Math.cos(a.yaw)>.12
+ let velocity=Math.hypot(a.vx,a.vz),moving=velocity>.13,reverse=a.vx*Math.sin(a.yaw)+a.vz*Math.cos(a.yaw)
+ if(Math.abs(reverse)>.21||!moving)b.reverse278=moving&&reverse>0
+ const back=b.reverse278
  // Drive both locomotion clips from one odometer, including reverse strides.
  const meters=Math.max(0,Math.min(.42,a.travel-b.distance))
  b.distance=a.travel
  const sprintMix=smooth(clamp((velocity-2.3)/2.5,0,1))
- const strideMeters=2*stride267(a,sprintMix)
+ const strideMeters=2*stride267(a,sprintMix)*(back?.87:1)
  const lateral=a.vx*Math.cos(a.yaw)-a.vz*Math.sin(a.yaw)
  const turnRate=clamp(angle(a.yaw-(b.lastYaw267??a.yaw))/Math.max(dt,.001),-4,4)
  b.lastYaw267=a.yaw
  // Independent pelvic loading and shoulder counterbalance, evaluated only on visible rigs.
- const gaitLoad=sample259(b.gait257,1)*smooth(velocity/1.75)*(1-.48*a.duck)
+ const gaitLoad=sample259(b.gait257||0,1)*smooth(velocity/1.75)*(1-.48*a.duck)
  b.sway268=ease(b.sway268||0,.015*gaitLoad+.006*lateral,dt,14)
+ b.bank278=ease(b.bank278||0,clamp(turnRate*velocity*.004,-.052,.052)*(1-.6*a.duck),dt,9)
  b.twist267=ease(b.twist267||0,clamp(-.047*lateral-.029*turnRate,-.23,.23),dt,11)
  b.brake267=ease(b.brake267||0,clamp(((b.lastSpeed267??velocity)-velocity)/Math.max(dt,.001),-12,12)*.005,dt,10)
  b.lastSpeed267=velocity
@@ -1272,7 +1300,7 @@ function showActor(a,dt){
  b.rig.Spine.rotateX(-b.brake267);b.chest.rotateX(.72*b.brake267)
  b.rig.Neck.rotateY(-.033*transfer)
  const weightShift=sample259(b.gait257,3)*smooth(velocity/1.7)*(1-.56*a.duck)
- b.rig.Spine.rotateZ(.023*transfer+b.sway268+.017*weightShift)
+ b.rig.Spine.rotateZ(.023*transfer+b.sway268+b.bank278+.017*weightShift)
  b.rig.Spine1.rotateX(.018*weightShift+.23*b.brake267)
  b.rig.Neck.rotateX(-.016*weightShift-.18*b.brake267)
  b.rig.Spine1.rotateZ(-.64*b.sway268)
@@ -1944,8 +1972,30 @@ function step259(a,right){
 function sound(freq,time,level,pan=0){if(!ac||ac.state==="closed")return;let a=ac.createBufferSource(),f=ac.createBiquadFilter(),v=ac.createGain(),s=ac.createStereoPanner();a.buffer=noise;a.loop=true;f.frequency.value=freq;s.pan.value=pan;const now=ac.currentTime;v.gain.value=level
  if(time){v.gain.setValueAtTime(.0001,now);v.gain.linearRampToValueAtTime(Math.max(.0001,level),now+.002)}
  a.connect(f).connect(v).connect(s).connect(master);if(time&&level>.4&&echo259)s.connect(echo259.tap);a.start(0,Math.random()*2.5);if(time){v.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+time);a.stop(ac.currentTime+time)}return {v,f,s}}
+function unlock278(){
+ if(!ac||ac.state==='closed'||ac.state==='running')return
+ ac.resume().catch(()=>{})
+}
 function audio(){if(!window.AudioContext)return
- if(!ac){ac=new AudioContext();master=ac.createGain();limiter=ac.createDynamicsCompressor();limiter.threshold.value=-12;limiter.ratio.value=8;limiter.attack.value=.003;limiter.release.value=.14;limiter.knee.value=9;master.connect(limiter).connect(ac.destination);noise=ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate);let d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;air=sound(310,0,.085);contacts259()}master.gain.value=cfg.volume/100;ac.resume().catch(()=>{})}
+ if(ac?.state==='closed'){ac=null;echo259=null;bank259=null}
+
+ if(!ac){ac=new AudioContext()
+ // Request playback inside the trusted gesture before preparing samples or requesting fullscreen.
+ unlock278()
+ ac.onstatechange=()=>{if(live&&ac.state==='interrupted')unlock278()}
+ const prime=ac.createBufferSource()
+ prime.buffer=ac.createBuffer(1,1,ac.sampleRate)
+ prime.connect(ac.destination);prime.start()
+ master=ac.createGain();limiter=ac.createDynamicsCompressor();limiter.threshold.value=-12;limiter.ratio.value=8;limiter.attack.value=.003;limiter.release.value=.14;limiter.knee.value=9;master.connect(limiter).connect(ac.destination);noise=ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate);let d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;air=sound(310,0,.085);contacts259()}master.gain.value=cfg.volume/100;unlock278()}
+function retry278(){
+ if(!live||document.hidden)return
+ if(!ac||ac.state==='closed')audio()
+ else unlock278()
+}
+for(const evt of ['pointerdown','pointerup','touchend','keydown','focus','pageshow'])
+ window.addEventListener(evt,retry278,{capture:true,passive:true})
+document.addEventListener('fullscreenchange',retry278)
+
 const burst=new T.PointLight(0xffaf66,0,3.6);S.add(burst)
 const smoke=Array.from({length:7},()=>glow(0,0,0,.22,.2,0xb5bec2,0))
 for(const m of smoke){
@@ -2308,13 +2358,14 @@ function leave(){
  lobby();$('exit').hidden=true;$('start').textContent='ENTRAR';$('desc').textContent='Primera escuadra en ganar 3 rondas'
 }
 function resume(){
- live=true;last=performance.now();audio();$('menu').style.display='none';$('hud').style.display='block';$('panel').hidden=true;arrange();$('start').blur()
+ live=true;last=performance.now();unlock278();$('menu').style.display='none';$('hud').style.display='block';$('panel').hidden=true;arrange();$('start').blur()
  if(touch)document.documentElement.requestFullscreen?.().catch(()=>{})
  else $('hud').requestPointerLock?.()?.catch?.(()=>{})
 }
 $('start').onclick=()=>{
  if(socket&&!active){transmit({start:true});audio();return}
  if(!asset)return
+ audio()
  if(!active){game=newMatch(n);game.difficulty=cfg.difficulty;active=true;orient()}
  resume()
 }
@@ -2727,7 +2778,7 @@ async function load02(){
   if(i===9)m.color.multiply(new T.Color(.76,.62,.53))
   if(i===2||i===3||i===7){
    m.map=textures[spec[3][0]];m.normalMap=textures[spec[3][1]];m.roughnessMap=textures[spec[3][2]]
-   m.normalScale.set(.19,-.19)
+   m.normalScale.set(.218,-.218)
    m.color.setRGB(.72,.755,.73)
   }
   if(i===1)m.color.setRGB(1.19,1.12,1.07)
@@ -2739,7 +2790,7 @@ async function load02(){
   if(i===2||i===3||i===7)m.roughness=.98
   if(i===1){m.normalScale.set(.42,-.42);m.roughness=.84}
   if(i===8||i===12||i===15){m.metalness=0;m.roughness=1}
-  if(i===9||i===13||i===14){m.roughness=.89;m.normalScale.set(.38,-.38)}
+  if(i===9||i===13||i===14){m.roughness=.89;m.normalScale.set(.417,-.417)}
   if(i===5){m.opacity=.15;m.color.setRGB(.61,.69,.71)}
   if(m.normalMap){
    const plaster=i===2||i===3||i===7
