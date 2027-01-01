@@ -1290,7 +1290,7 @@ const hdr=R.extensions.has('EXT_color_buffer_float')&&R.capabilities.isWebGL2
 const buffer=new T.WebGLRenderTarget(4,4,{type:hdr?T.HalfFloatType:T.UnsignedByteType,depthBuffer:true,stencilBuffer:false})
 const screenScene=new T.Scene(),screenCam=new T.OrthographicCamera(-1,1,1,-1,.01,2)
 screenCam.position.z=1
-const calibration270=secondMap?[0.7005684346654453, 0.9399475743062794, 0.6037194613541942, 0.1496237867558375, 19.706394768785685, 0.012253381244838237, 0]:[0.703053994410714, 0.8627127207053185, 0.37, 0.16181378048912437, 17.685002537591195, 0.022330038891834245]
+const calibration270=secondMap?[0.6951327571533621, 0.9521881620958447, 0.617911623637192, 0.14613590421155095, 16.032653184374794, 0.01089253934007138, 1, 1.0511428700760006, 0.00906644689803943, 2.862857726239599, 20.77635282278061]:[0.703053994410714, 0.8627127207053185, 0.37, 0.16181378048912437, 17.685002537591195, 0.022330038891834245]
 const filter=new T.ShaderMaterial({
  depthWrite:false,depthTest:false,uniforms:{grade270:{value:new T.Vector4(...calibration270.slice(0,4))},frameColor:{value:buffer.texture},second:{value:0},bodyCam263:{value:0},pixel:{value:new T.Vector2()},lens:{value:1}},
  vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position,1.);}`,
@@ -1307,14 +1307,14 @@ const filter=new T.ShaderMaterial({
  float radius263=dot(axis,axis);
  vec2 sensor=axis*pixel.yx;
  float radial=clamp(4.*dot(sensor,sensor)/dot(pixel,pixel),0.,1.);
- float glass=grade270.x+radial*(1.-grade270.x)*(.64+.36*radial);
+ float glass=grade270.x+radial*(1.-grade270.x)*(.76+.24*radial);
  vec2 pt=.5+axis*mix(1.,mix(.984+.033*min(.48,r),glass,bodyCam263),lens);
  vec3 rgb=texture2D(frameColor,pt).rgb;
  vec3 N=texture2D(frameColor,pt+vec2(0.,pixel.y)).rgb;
  vec3 S=texture2D(frameColor,pt-vec2(0.,pixel.y)).rgb;
  vec3 E=texture2D(frameColor,pt+vec2(pixel.x,0.)).rgb;
  vec3 W=texture2D(frameColor,pt-vec2(pixel.x,0.)).rgb;
- vec2 shift259=axis*${secondMap?"(.068*r+.21*bodyCam263*radial*radial)":"(.14*r+.45*bodyCam263*radial)"}*lens;
+ vec2 shift259=axis*${secondMap?"(.045*r+.205*bodyCam263*radial*radial)":"(.14*r+.45*bodyCam263*radial)"}*lens;
  rgb.r+=dot(shift259,vec2(E.r-W.r,N.r-S.r));
  rgb.b-=dot(shift259,vec2(E.b-W.b,N.b-S.b));
  vec3 avg=(N+S+E+W)*.25;
@@ -1322,7 +1322,9 @@ const filter=new T.ShaderMaterial({
  float lum=dot(rgb,Y),grad=length(vec2(dot(N-S,Y),dot(E-W,Y)));
  float contrast=grad/(.072+lum+dot(avg,Y));
  // Bounded luma detail. Avoid sharpening chroma noise on dark fabric.
- float detail=lum-dot(avg,Y);
+ // Limit microcontrast relative to local radiance, preserving texture in shadows.
+ float limit275=.002+.22*max(lum,0.)/(1.+contrast);
+ float detail=clamp(lum-dot(avg,Y),-limit275,limit275);
  float detailMask=smoothstep(0.0010395,4.*0.0010395,abs(detail))*(1.-smoothstep(0.4500000,0.4500000+0.6400000,contrast));
  vec3 lo=min(rgb,min(min(N,S),min(E,W)));
  vec3 hi=max(rgb,max(max(N,S),max(E,W)));
@@ -1351,8 +1353,8 @@ const filter=new T.ShaderMaterial({
  float saturation=.92-.16*smoothstep(.73,1.,luminance);
  vec3 graded=response+(gl_FragColor.rgb-luminance)*saturation;
  float band=4.*luminance*(1.-luminance);
- graded*=1.-.105*r-bodyCam263*(.25*radial+.57*smoothstep(.72,1.,radial));
- graded+=grain*(.002+.009*max(0.,band)+bodyCam263*.004*(1.-luminance));
+ graded*=1.-.105*r-bodyCam263*(.22*radial+.52*smoothstep(.67,1.,radial));
+ graded+=grain*(.0017+.007*max(0.,band)+bodyCam263*.0035*(1.-luminance));
  gl_FragColor.rgb=mix(gl_FragColor.rgb,clamp(graded,0.,1.),lens);
  }`
 })
@@ -1366,7 +1368,7 @@ const lite269=new T.ShaderMaterial({depthWrite:false,depthTest:false,uniforms:fi
  void main(){
   vec2 a=vUv-.5,s=a*pixel.yx;
   float r=clamp(4.*dot(s,s)/dot(pixel,pixel),0.,1.);
-  vec2 uv=.5+a*mix(1.,grade270.x+r*(1.-grade270.x)*(.64+.36*r),bodyCam263);
+  vec2 uv=.5+a*mix(1.,grade270.x+r*(1.-grade270.x)*(.76+.24*r),bodyCam263);
   vec3 col=texture2D(frameColor,uv).rgb;
  float peak=max(col.r,max(col.g,col.b));
  float y272=dot(col,vec3(.2126,.7152,.0722));
@@ -1376,7 +1378,7 @@ const lite269=new T.ShaderMaterial({depthWrite:false,depthTest:false,uniforms:fi
  gl_FragColor=vec4(col,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
-  gl_FragColor.rgb*=1.-bodyCam263*(.25*r+.57*smoothstep(.72,1.,r));
+  gl_FragColor.rgb*=1.-bodyCam263*(.22*r+.52*smoothstep(.67,1.,r));
  }`})
 screenScene.add(new T.Mesh(new T.PlaneGeometry(2,2),filter))
 let frameDelta=1/60
@@ -1763,7 +1765,7 @@ function drive259(a,dt,ads){
  const landing=m.shock*Math.exp(-22*m.timer)*Math.sin(29*m.timer)
  const lean=clamp(m.side-lat,-2,2),brake=clamp(m.forward-fwd,-2,2)
  // Exact critically damped response to longitudinal acceleration.
- const omega=17,exp=Math.exp(-omega*dt),delta=m.follow-brake
+ const omega=calibration270[10],exp=Math.exp(-omega*dt),delta=m.follow-brake
  const impulse=(m.velocity+omega*delta)*dt
  m.follow=brake+(delta+impulse)*exp
  m.velocity=(m.velocity-omega*impulse)*exp
@@ -1802,9 +1804,9 @@ function drive259(a,dt,ads){
   const sway=Math.sin(t*Math.PI*2-.185*v-.026*m.side)
   m.breathTime=(m.breathTime||0)+dt*(2.05+run*1.28)
   m.y+=weight*(.009*v*Math.cos(4*Math.PI*t+.63)-calibration270[5]*strike+.0015*Math.sin(m.breathTime))
-  m.x+=weight*(.012*v*sway+.006*m.belt+(secondMap?.0024*settle271:.003*strike)*side)
-  m.roll+=weight*(m.strap+.011*v*sway+(secondMap?.0043*settle271:.006*strike)*side-.004*m.belt)
-  m.pitch+=weight*((secondMap?.007:.009)*strike-.006*m.follow-.005*v*Math.sin(4*Math.PI*t+.49))
+  m.x+=weight*(.011*v*sway+.006*m.belt+(secondMap?.0024*settle271:.003*strike)*side)
+  m.roll+=weight*(m.strap+calibration270[8]*v*sway*(1-.22*a.duck)+(secondMap?.0043*settle271:.006*strike)*side-.004*m.belt)
+  m.pitch+=weight*(.0068*strike-.0016*m.strapV-.0057*m.follow-.00012*m.velocity+.0025*m.follow*smooth((Math.abs(m.follow)-.45)/.55)-.005*v*Math.sin(4*Math.PI*t+.49))
   m.mountYaw+=weight*(.0054*v*Math.sin(2*Math.PI*t+.78)-.002*m.turn)
   m.x+=weight*(m.strap*.48-.0012*m.turn)
   m.pitch+=weight*.00125*Math.sin(breath*.5)*(.95-.4*run)
@@ -1877,8 +1879,10 @@ function directLight(){
  beam269.target.position.copy(beam269.position).addScaledVector(v,6)
  beamRange270=beamRange270?ease(beamRange270,hit,Math.min(frameDelta,.055),hit<beamRange270?32:10):hit
  const reach=Math.min(hit+.35,beamRange270)
- beam269.angle=.318+.093*(1-smooth((reach-.45)/2.6))
- beam269.distance=clamp(hit*1.47+.94,1.6,14)
+ const near275=1-smooth((reach-.45)/2.6)
+ beam269.angle=.312+.107*near275
+ beam269.penumbra=.77+.13*near275
+ beam269.distance=clamp(Math.min(hit+.14,reach)*1.41+.92,1.55,14)
  beam269.intensity=Math.min(39,.49+reach*reach*1.92)*(1-.39*compression)
 }
 let flash=new T.PointLight(0xffac64,0,2.6);gun.add(flash);flash.position.set(.009,.059,-1.015)
@@ -2538,13 +2542,9 @@ function observe(dt,now){
  $('watch').hidden=me.hp>0||p===me
  if(p!==me){$('watch').textContent='ALIADO '+(1+(p.id>>1))+'  ›';yaw=p.yaw;pitch=p.pitch;zoom=p.ads;$('ammo').style.pointerEvents='none'}else $('ammo').style.pointerEvents=''
  clock=game.time;load=p.reload?clock+p.reload*1.55/(p.cycle||1.55):0
- let room=secondMap?1:smooth((Math.abs(p.z)-4.42)/1.47)*smooth((6.8-Math.abs(p.x))/1.22)
- let irradiated=illumination02(p.x,p.z)
- let light=clamp((p.up?1.44:1.42)-irradiated*.28-Math.max(0,pitch)*.28,1.07,1.52)
  frameDelta=dt
- const nearLight=lampOn&&beamRange270>0?1-smooth((beamRange270-.4)/3.4):0
- const target259=1.19-irradiated*.405-.083*nearLight
- R.toneMappingExposure=ease(R.toneMappingExposure,target259,dt,target259>R.toneMappingExposure?2.05:5.85)
+ const target259=meter275(p.x,p.z,-Math.sin(yaw),-Math.cos(yaw),lampOn?beamRange270:0)
+ R.toneMappingExposure=adapt275(R.toneMappingExposure,target259,dt)
  wind.value=clock
  if(Math.abs(p.y-baseY)>.54)baseY=p.y
  baseY=ease(baseY,p.y,dt,p.y>baseY?14:17)
@@ -2652,6 +2652,18 @@ async function readGLB(data){
  $('start').textContent='PREPARANDO '+(++loadedModels)+' / 3';ok(asset)
 },fail))}
 let field02,atlas02
+function meter275(x,z,dx,dz,range){
+ const ahead=range>0?Math.min(.94,.69*range):.46
+ const light=.67*illumination02(x,z)+.33*illumination02(x+dx*ahead,z+dz*ahead)
+ const close=range>0?1-smooth((range-.35)/3.15):0
+ return calibration270[7]*(1.185-.39*light)/(1+.123*close)
+}
+function adapt275(current,target,dt){
+ const stops=Math.log2(target/Math.max(.001,current))
+ // Let small changes settle slowly while reacting faster to abrupt highlights.
+ const rate=(stops<0?6.45:calibration270[9])*(.79+.34*smooth(Math.abs(stops)/.21))
+ return current*2**(stops*(1-Math.exp(-rate*Math.min(.075,dt))))
+}
 function illumination02(x,z){
  const u=clamp(x*20+280,0,558.999),v=clamp(z*20+280,0,558.999)
  const i=u|0,j=v|0,a=u-i,b=v-j,k=(j*560+i)*4
@@ -2724,12 +2736,13 @@ async function load02(){
     vec3 bounce=vec3(.44,.49,.58)+vec3(field.r,.5*(field.r+field.g),field.g)*1.03;
     float edge=1.-.265*(1.-smoothstep(0.,.38,min(roomPos.y,2.46-roomPos.y)))*(1.-foot);
     // Indirect occlusion fades above the baseboard.
-    float contact=(1.-field.a)*(1.-smoothstep(.025,.51,roomPos.y));
+    float contact=(1.-field.a)*(1.-smoothstep(.012,.43,roomPos.y));
+    float indirect275=field.b*(.66+.34*field.g);
     // Preserve contact under furniture. Keep indirect light off deeply occluded surfaces.
     field.a*=.75+.25*field.a;
-    bounce+=vec3(.119,.092,.064)*field.r*field.a;
-    outgoingLight*=bounce*mix(edge*(1.-.47*contact),field.a,foot);
-    outgoingLight+=diffuseColor.rgb*vec3(.81,.68,.50)*field.b*field.a*(foot+.082*(1.-foot)*edge);
+    bounce+=vec3(.123,.102,.077)*field.r*field.a;
+    outgoingLight*=bounce*mix(edge*(1.-.52*contact),field.a,foot);
+    outgoingLight+=diffuseColor.rgb*vec3(.81,.68,.50)*indirect275*field.a*(foot+.118*(1.-foot)*edge);
     #include <opaque_fragment>`)
   }
   return m
