@@ -1,0 +1,8 @@
+# Keep archived development snapshots out of the language breakdown.
+/local255/** linguist-vendored
+
+# Count the browser game and its own scripts, leaving third-party bundles excluded.
+/dist/game.js linguist-generated=false linguist-vendored=false linguist-detectable=true
+/dist/app.js linguist-generated=false linguist-vendored=false
+/dist/load.js linguist-generated=false linguist-vendored=false
+/dist/sw.js linguist-generated=false linguist-vendored=false
