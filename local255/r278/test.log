@@ -1,0 +1,9 @@
+READY RESIDENCIA 02 {'x': 46.609375, 'y': 181.234375, 'width': 274, 'height': 39}
+4979
+start {'frame': 20, 'calls': 120, 'triangles': 271344, 'points': 650, 'lines': 0, 'geometries': 107, 'textures': 95, 'err': 0}
+warm [587.3999999999069, 548.1999999999534, 577]
+kitchen {'frame': 32, 'calls': 58, 'triangles': 158813, 'points': 650, 'lines': 0, 'geometries': 108, 'textures': 95, 'err': 0}
+desk {'frame': 35, 'calls': 54, 'triangles': 163446, 'points': 650, 'lines': 0, 'geometries': 111, 'textures': 95, 'err': 0}
+bed {'frame': 38, 'calls': 62, 'triangles': 175982, 'points': 650, 'lines': 0, 'geometries': 117, 'textures': 95, 'err': 0}
+living {'frame': 41, 'calls': 60, 'triangles': 162905, 'points': 650, 'lines': 0, 'geometries': 122, 'textures': 99, 'err': 0}
+low {'frame': 44, 'calls': 59, 'triangles': 162905, 'points': 0, 'lines': 0, 'geometries': 122, 'textures': 99, 'err': 0}

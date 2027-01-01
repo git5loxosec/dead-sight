@@ -8,6 +8,12 @@
 
 Una casa con poca luz, una linterna montada en el rifle y una cámara sujeta al pecho. DEAD SIGHT es un FPS táctico contra bots. Elige equipos de uno, dos o tres integrantes y gana tres rondas. **Residencia 02** es el único escenario de esta edición.
 
+## Revisión 278
+
+Los bots moderan el giro del cuerpo, buscan espacio antes de desplazarse lateralmente y retoman la ruta al perder contacto visual. La marcha hacia atrás usa pasos más cortos y el torso acompaña los giros. El audio se activa desde el toque de inicio y vuelve a intentar la reproducción si el navegador lo suspende. Se refinó el detalle de doce texturas y el relieve del yeso y las telas.
+
+La prueba de esta revisión consiste en 100.000 pasos de simulación por versión. Se contabiliza aparte del historial de variantes gráficas de las revisiones 270 a 277.
+
 ## Jugar en el teléfono
 
 1. Abre el juego en horizontal en un navegador con WebGL 2 y DecompressionStream.
