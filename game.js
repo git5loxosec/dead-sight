@@ -1341,7 +1341,7 @@ const filter=new T.ShaderMaterial({
  vec2 sensor=axis*pixel.yx;
  float radial=clamp(4.*dot(sensor,sensor)/dot(pixel,pixel),0.,1.);
  float glass=grade270.x+radial*(1.-grade270.x)*(.76+.24*radial);
- vec2 pt=.5+axis*mix(1.,mix(.984+.033*min(.48,r),1.-.18*radial,bodyCam263),lens);
+ vec2 pt=.5+axis*mix(1.,mix(.984+.033*min(.48,r),1.-.28*radial,bodyCam263),lens);
  float sync=fract(52.982*fract(dot(vec2(floor(gl_FragCoord.y),floor(second*8.)),vec2(.06711056,.00583715))));
  float tear=step(.997,sync)*bodyCam263;
  pt.x+=tear*.008*sin(second*19.);
@@ -1350,10 +1350,12 @@ const filter=new T.ShaderMaterial({
  vec3 S=texture2D(frameColor,pt-vec2(0.,pixel.y)).rgb;
  vec3 E=texture2D(frameColor,pt+vec2(pixel.x,0.)).rgb;
  vec3 W=texture2D(frameColor,pt-vec2(pixel.x,0.)).rgb;
- vec2 shift259=axis*${secondMap?"(.045*r+.62*bodyCam263*radial*radial)":"(.19*r+.78*bodyCam263*radial)"}*lens;
+ vec2 shift259=axis*${secondMap?"(.07*r+.85*bodyCam263*radial*radial)":"(.28*r+1.05*bodyCam263*radial)"}*lens;
  rgb.r+=dot(shift259,vec2(E.r-W.r,N.r-S.r));
  rgb.b-=dot(shift259,vec2(E.b-W.b,N.b-S.b));
+ 
  vec3 avg=(N+S+E+W)*.25;
+ rgb=mix(rgb,avg,bodyCam263*.24*smoothstep(.48,.95,radial));
  vec3 Y=vec3(.2126,.7152,.0722);
  float lum=dot(rgb,Y),grad=length(vec2(dot(N-S,Y),dot(E-W,Y)));
  float contrast=grad/(.072+lum+dot(avg,Y));
@@ -1390,7 +1392,7 @@ const filter=new T.ShaderMaterial({
  vec3 graded=response+(gl_FragColor.rgb-luminance)*saturation;
  float band=4.*luminance*(1.-luminance);
  float staticNoise=fract(52.982*fract(dot(gl_FragCoord.xy+vec2(17.,floor(second*19.)*37.),vec2(.06711056,.00583715))))-.5;
- graded*=1.-.105*r-bodyCam263*(.55*radial+.95*smoothstep(.62,.98,radial));
+ graded*=1.-.105*r-bodyCam263*(.75*radial+1.25*smoothstep(.62,.98,radial));
  graded+=grain*(.0022+.009*max(0.,band)+bodyCam263*.008*(1.-luminance));
  graded+=bodyCam263*(staticNoise*(.018+.024*(1.-luminance))+tear*.04);
  gl_FragColor.rgb=mix(gl_FragColor.rgb,clamp(graded,0.,1.),lens);
@@ -1406,13 +1408,19 @@ const lite269=new T.ShaderMaterial({depthWrite:false,depthTest:false,uniforms:fi
  void main(){
   vec2 a=vUv-.5,s=a*pixel.yx;
   float r=clamp(4.*dot(s,s)/dot(pixel,pixel),0.,1.);
-  vec2 uv=.5+a*mix(1.,1.-.18*r,bodyCam263);
-  vec2 fringe=a*(.002+.009*r)*bodyCam263;
+  vec2 uv=.5+a*mix(1.,1.-.28*r,bodyCam263);
+  vec2 fringe=a*(.004+.018*r)*bodyCam263;
   float sync=fract(52.982*fract(dot(vec2(floor(gl_FragCoord.y),floor(second*8.)),vec2(.06711056,.00583715))));
   float tear=step(.997,sync)*bodyCam263;
   uv.x+=tear*.008*sin(second*19.);
   vec2 safeUv=clamp(uv,vec2(.001),vec2(.999));
+  
   vec3 col=texture2D(frameColor,uv).rgb;
+  vec3 edgeBlur=(texture2D(frameColor,clamp(safeUv+vec2(pixel.x,0.),vec2(.001),vec2(.999))).rgb+
+  texture2D(frameColor,clamp(safeUv-vec2(pixel.x,0.),vec2(.001),vec2(.999))).rgb+
+  texture2D(frameColor,clamp(safeUv+vec2(0.,pixel.y),vec2(.001),vec2(.999))).rgb+
+  texture2D(frameColor,clamp(safeUv-vec2(0.,pixel.y),vec2(.001),vec2(.999))).rgb)*.25;
+  col=mix(col,edgeBlur,bodyCam263*.24*smoothstep(.48,.95,r));
   col.r=texture2D(frameColor,clamp(safeUv+fringe,vec2(.001),vec2(.999))).r;
   col.b=texture2D(frameColor,clamp(safeUv-fringe,vec2(.001),vec2(.999))).b;
  float peak=max(col.r,max(col.g,col.b));
@@ -1430,7 +1438,7 @@ const lite269=new T.ShaderMaterial({depthWrite:false,depthTest:false,uniforms:fi
   gl_FragColor.rgb+=bodyCam263*grain*(.006+.014*(1.-luminance));
   float staticNoise=fract(52.982*fract(dot(grainCell+vec2(17.,floor(second*19.)*37.),vec2(.06711056,.00583715))))-.5;
   gl_FragColor.rgb+=bodyCam263*(staticNoise*(.018+.024*(1.-luminance))+tear*.04);
-  gl_FragColor.rgb*=1.-bodyCam263*(.55*r+.95*smoothstep(.62,.98,r)+.009*scanline);
+  gl_FragColor.rgb*=1.-bodyCam263*(.75*r+1.25*smoothstep(.62,.98,r)+.009*scanline);
  }`})
 screenScene.add(new T.Mesh(new T.PlaneGeometry(2,2),filter))
 let frameDelta=1/60
