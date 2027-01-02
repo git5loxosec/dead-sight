@@ -1,0 +1,8 @@
+# Historical development snapshots
+local255/** linguist-detectable=false
+
+# First-party browser code only
+dist/game.js linguist-language=JavaScript linguist-generated=false linguist-vendored=false linguist-detectable=true
+dist/app.js linguist-language=JavaScript linguist-generated=false linguist-vendored=false linguist-detectable=true
+dist/load.js linguist-language=JavaScript linguist-generated=false linguist-vendored=false linguist-detectable=true
+dist/sw.js linguist-language=JavaScript linguist-generated=false linguist-vendored=false linguist-detectable=true

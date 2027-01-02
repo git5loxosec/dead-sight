@@ -1,0 +1,8 @@
+ // The blue channel stores measured elevation, independent of surface gloss.
+ float topography=texture2D(roughnessMap,vMapUv).b;
+ float basin=texture2D(roughnessMap,uvWater*.47+.21).b;
+ float head257=-(wp.y+.02)*.86-.048*(basin-.52)-.038*(topography-.51);
+ float wet=smoothstep(.002,.0065,head257)*smoothstep(.63,.96,edge);
+ float damp=smoothstep(-.009,.004,head257);
+ outgoingLight=mix(outgoingLight,vec3(dot(outgoingLight,vec3(.2126,.7152,.0722))),.24);
+ outgoingLight*=mix(vec3(1.),vec3(.54,.57,.61),damp);

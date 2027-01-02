@@ -1,0 +1,17 @@
+*
+!.gitignore
+!dist/
+!dist/*
+!README.md
+!scene.js
+!sim.cjs
+!test.py
+!migration.py
+!verify.py
+!bake.py
+!passes.csv
+!pwa.cjs
+!worker.template
+!build.py
+!plan.py
+!grid.py

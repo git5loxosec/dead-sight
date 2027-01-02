@@ -1,0 +1,36 @@
+const files=__FILES__,prefix='dead-sight-game-',version=prefix+'__VERSION__'
+const base=self.registration.scope
+self.addEventListener('install',event=>event.waitUntil((async()=>{
+ const cache=await caches.open(version)
+ // Reuse assets only after checking the bytes against this release.
+ const previous=(await caches.keys()).filter(k=>(k.startsWith(prefix)||k.startsWith('dead-sight-residencia01-'))&&k!==version)
+ const old=previous.length?await caches.open(previous[previous.length-1]):null
+ async function matches(r,digest){
+  if(!r||!r.ok)return false
+  const hash=await crypto.subtle.digest('SHA-256',await r.clone().arrayBuffer())
+  return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')===digest
+ }
+ try{
+  for(const [name,digest] of Object.entries(files)){
+   const url=new URL(name,base).href
+   let response=old&&await old.match(url)
+   if(!await matches(response,digest)){
+    response=await fetch(url+'?ds='+digest.slice(0,12),{cache:'no-store'})
+    if(!await matches(response,digest))throw Error(name)
+   }
+   await cache.put(url,response)
+  }
+ }catch(error){await caches.delete(version);throw error}
+ await self.skipWaiting()
+})()))
+self.addEventListener('activate',e=>e.waitUntil((async()=>{
+ await self.clients.claim()
+ for(const k of await caches.keys())if((k.startsWith(prefix)||k.startsWith('dead-sight-residencia01-'))&&k!==version)await caches.delete(k)
+})()))
+self.addEventListener('fetch',e=>{
+ const u=new URL(e.request.url)
+ if(e.request.method!=='GET'||!u.href.startsWith(base))return
+ const name=u.pathname.slice(new URL(base).pathname.length)||'index.html'
+ if(!Object.hasOwn(files,name))return
+ e.respondWith(caches.open(version).then(c=>c.match(new URL(name,base).href)).then(hit=>hit||fetch(e.request)))
+})
