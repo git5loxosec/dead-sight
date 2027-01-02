@@ -1085,7 +1085,7 @@ model.traverse(m=>{if(m.isMesh){m.userData.b=b;m.frustumCulled=false;m.material=
   }
  }
 
- if(mat.name==='face'){mat.roughness=.76;mat.color.multiplyScalar(.72)}
+ if(mat.name==='face'){mat.roughness=.76;mat.color.multiplyScalar(.52)}
  if(mat.name==='mask')weaveMask(mat)
  if(mat.map)mat.map.anisotropy=4
  if(mat.normalMap){mat.normalScale.multiplyScalar(gear?.86:.88);mat.normalMap.anisotropy=4}
@@ -1095,7 +1095,7 @@ model.traverse(m=>{if(m.isMesh){m.userData.b=b;m.frustumCulled=false;m.material=
  mat.metalness=0
  if(mat.normalMap)mat.normalScale.multiplyScalar(.78)
 
- mat.color.multiplyScalar(.72)
+ mat.color.multiplyScalar(.52)
  mat.color.multiply(new T.Color(/pouch|lambert/.test(mat.name)?0xc6c6ae:0xc3d4df))
  mat.customProgramCacheKey=()=>'woven-uniform-v2' 
  mat.onBeforeCompile=q=>{
@@ -1106,7 +1106,7 @@ model.traverse(m=>{if(m.isMesh){m.userData.b=b;m.frustumCulled=false;m.material=
    float nap=0.221829*pow(grazing,2.536484)*(.5+0.924666*fold);
    vec3 clothLift=diffuseColor.rgb*(.115+nap)*vec3(.75,.89,1.);
    outgoingLight+=clothLift+vec3(.0025,.0035,.0043)*rim;
-   outgoingLight*=.82;
+   outgoingLight*=.68;
    #include <opaque_fragment>
   `)
   q.fragmentShader=q.fragmentShader.replace('#include <roughnessmap_fragment>',`
@@ -1353,9 +1353,9 @@ const filter=new T.ShaderMaterial({
  vec3 E=texture2D(frameColor,pt+vec2(pixel.x,0.)).rgb;
  vec3 W=texture2D(frameColor,pt-vec2(pixel.x,0.)).rgb;
  vec2 shift259=axis*${secondMap?"(.07*r+.85*bodyCam263*radial*radial)":"(.28*r+1.05*bodyCam263*radial)"}*lens;
- vec2 chroma259=shift259*.45;
+ vec2 chroma259=shift259*.85;
  rgb.r=texture2D(frameColor,clamp(pt+chroma259,vec2(.001),vec2(.999))).r;
- rgb.g=texture2D(frameColor,clamp(pt-chroma259*.55,vec2(.001),vec2(.999))).g;
+ rgb.g=texture2D(frameColor,clamp(pt-chroma259*1.15,vec2(.001),vec2(.999))).g;
  rgb.b=texture2D(frameColor,clamp(pt-chroma259,vec2(.001),vec2(.999))).b;
  
  vec3 avg=(N+S+E+W)*.25;
