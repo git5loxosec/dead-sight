@@ -1097,7 +1097,7 @@ model.traverse(m=>{if(m.isMesh){m.userData.b=b;m.frustumCulled=false;m.material=
 
  mat.color.multiplyScalar(.52)
  mat.color.multiply(new T.Color(/pouch|lambert/.test(mat.name)?0xc6c6ae:0xc3d4df))
- mat.customProgramCacheKey=()=>'woven-uniform-v2' 
+ mat.customProgramCacheKey=()=>'woven-uniform-v3-dark' 
  mat.onBeforeCompile=q=>{
   q.uniforms.twine={value:clothMap}
   q.fragmentShader=q.fragmentShader.replace('#include <opaque_fragment>',`
@@ -1122,6 +1122,7 @@ model.traverse(m=>{if(m.isMesh){m.userData.b=b;m.frustumCulled=false;m.material=
    float stitch=texture2D(twine,warp*1.71).r;
    diffuseColor.rgb*=.28+.47*fiber+.33*fold+.31*stitch;
    diffuseColor.rgb+=vec3(.003,.005,.0056)*(.72+.58*fold);
+   diffuseColor.rgb*=.62;
   `)
   relief255(q,grain255.weave,'vMapUv*4.6',.00054,.66,.15)
  }
@@ -1353,9 +1354,9 @@ const filter=new T.ShaderMaterial({
  vec3 E=texture2D(frameColor,pt+vec2(pixel.x,0.)).rgb;
  vec3 W=texture2D(frameColor,pt-vec2(pixel.x,0.)).rgb;
  vec2 shift259=axis*${secondMap?"(.07*r+.85*bodyCam263*radial*radial)":"(.28*r+1.05*bodyCam263*radial)"}*lens;
- vec2 chroma259=shift259*.85;
+ vec2 chroma259=shift259*.34;
  rgb.r=texture2D(frameColor,clamp(pt+chroma259,vec2(.001),vec2(.999))).r;
- rgb.g=texture2D(frameColor,clamp(pt-chroma259*1.15,vec2(.001),vec2(.999))).g;
+ rgb.g=texture2D(frameColor,clamp(pt-chroma259*.65,vec2(.001),vec2(.999))).g;
  rgb.b=texture2D(frameColor,clamp(pt-chroma259,vec2(.001),vec2(.999))).b;
  
  vec3 avg=(N+S+E+W)*.25;
@@ -1413,7 +1414,7 @@ const lite269=new T.ShaderMaterial({depthWrite:false,depthTest:false,uniforms:fi
   vec2 a=vUv-.5,s=a*pixel.yx;
   float r=clamp(4.*dot(s,s)/dot(pixel,pixel),0.,1.);
   vec2 uv=.5+a*mix(1.,1.-.28*r,bodyCam263);
-  vec2 fringe=a*(.010+.035*r)*bodyCam263;
+  vec2 fringe=a*(.004+.014*r)*bodyCam263;
   float sync=fract(52.982*fract(dot(vec2(floor(gl_FragCoord.y),floor(second*8.)),vec2(.06711056,.00583715))));
   float tear=step(.997,sync)*bodyCam263;
   uv.x+=tear*.008*sin(second*19.);
