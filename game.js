@@ -1390,7 +1390,7 @@ const filter=new T.ShaderMaterial({
  vec3 graded=response+(gl_FragColor.rgb-luminance)*saturation;
  float band=4.*luminance*(1.-luminance);
  float staticNoise=fract(52.982*fract(dot(gl_FragCoord.xy+vec2(17.,floor(second*19.)*37.),vec2(.06711056,.00583715))))-.5;
- graded*=1.-.105*r-bodyCam263*(.55*radial+.85*smoothstep(.62,.98,radial));
+ graded*=1.-.105*r-bodyCam263*(.55*radial+.95*smoothstep(.62,.98,radial));
  graded+=grain*(.0022+.009*max(0.,band)+bodyCam263*.008*(1.-luminance));
  graded+=bodyCam263*(staticNoise*(.018+.024*(1.-luminance))+tear*.04);
  gl_FragColor.rgb=mix(gl_FragColor.rgb,clamp(graded,0.,1.),lens);
@@ -1430,7 +1430,7 @@ const lite269=new T.ShaderMaterial({depthWrite:false,depthTest:false,uniforms:fi
   gl_FragColor.rgb+=bodyCam263*grain*(.006+.014*(1.-luminance));
   float staticNoise=fract(52.982*fract(dot(grainCell+vec2(17.,floor(second*19.)*37.),vec2(.06711056,.00583715))))-.5;
   gl_FragColor.rgb+=bodyCam263*(staticNoise*(.018+.024*(1.-luminance))+tear*.04);
-  gl_FragColor.rgb*=1.-bodyCam263*(.55*r+.85*smoothstep(.62,.98,r)+.009*scanline);
+  gl_FragColor.rgb*=1.-bodyCam263*(.55*r+.95*smoothstep(.62,.98,r)+.009*scanline);
  }`})
 screenScene.add(new T.Mesh(new T.PlaneGeometry(2,2),filter))
 let frameDelta=1/60
