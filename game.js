@@ -1054,7 +1054,8 @@ function operator(b){
 let o=b.o=new T.Group();S.add(o);o.position.set(b.x,0,b.z)
 let blob=b.contact=new T.Mesh(shadowQuad,footprint);blob.rotation.x=-Math.PI/2;blob.position.y=.009;o.add(blob)
 let model=b.model=cloneRig(asset.scene);o.add(model);model.rotation.y=0
-model.traverse(m=>{if(m.isMesh){m.userData.b=b;m.frustumCulled=false;m.material=m.material.clone();m.material.color.multiply(new T.Color(uniforms[b.team]));let mat=m.material,gear=/night|eyes|helmet/i.test(mat.name)
+model.traverse(m=>{if(m.isMesh){m.userData.b=b;m.frustumCulled=false;m.material=m.material.clone();m.material.color.multiply(new T.Color(uniforms[b.team]));
+ m.material.color.multiplyScalar(.82);let mat=m.material,gear=/night|eyes|helmet/i.test(mat.name)
  mat.roughness=gear?.93:.97;mat.metalness=gear?.22:.01
  if(mat.name==='uniform')mat.color.lerp(new T.Color(b.team?0xc3cdbb:0x90aac8),.19)
  if(mat.name==='boots'){
@@ -1352,6 +1353,7 @@ const filter=new T.ShaderMaterial({
  vec3 W=texture2D(frameColor,pt-vec2(pixel.x,0.)).rgb;
  vec2 shift259=axis*${secondMap?"(.07*r+.85*bodyCam263*radial*radial)":"(.28*r+1.05*bodyCam263*radial)"}*lens;
  rgb.r+=dot(shift259,vec2(E.r-W.r,N.r-S.r));
+ rgb.g-=dot(shift259*.55,vec2(E.g-W.g,N.g-S.g));
  rgb.b-=dot(shift259,vec2(E.b-W.b,N.b-S.b));
  
  vec3 avg=(N+S+E+W)*.25;
@@ -1422,6 +1424,7 @@ const lite269=new T.ShaderMaterial({depthWrite:false,depthTest:false,uniforms:fi
   texture2D(frameColor,clamp(safeUv-vec2(0.,pixel.y),vec2(.001),vec2(.999))).rgb)*.25;
   col=mix(col,edgeBlur,bodyCam263*.24*smoothstep(.48,.95,r));
   col.r=texture2D(frameColor,clamp(safeUv+fringe,vec2(.001),vec2(.999))).r;
+  col.g=texture2D(frameColor,clamp(safeUv-fringe*.55,vec2(.001),vec2(.999))).g;
   col.b=texture2D(frameColor,clamp(safeUv-fringe,vec2(.001),vec2(.999))).b;
  float peak=max(col.r,max(col.g,col.b));
  float y272=dot(col,vec3(.2126,.7152,.0722));
