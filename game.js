@@ -1095,7 +1095,7 @@ model.traverse(m=>{if(m.isMesh){m.userData.b=b;m.frustumCulled=false;m.material=
  mat.metalness=0
  if(mat.normalMap)mat.normalScale.multiplyScalar(.78)
 
- mat.color.multiplyScalar(.90)
+ mat.color.multiplyScalar(.72)
  mat.color.multiply(new T.Color(/pouch|lambert/.test(mat.name)?0xc6c6ae:0xc3d4df))
  mat.customProgramCacheKey=()=>'woven-uniform-v2' 
  mat.onBeforeCompile=q=>{
@@ -1106,6 +1106,7 @@ model.traverse(m=>{if(m.isMesh){m.userData.b=b;m.frustumCulled=false;m.material=
    float nap=0.221829*pow(grazing,2.536484)*(.5+0.924666*fold);
    vec3 clothLift=diffuseColor.rgb*(.115+nap)*vec3(.75,.89,1.);
    outgoingLight+=clothLift+vec3(.0025,.0035,.0043)*rim;
+   outgoingLight*=.82;
    #include <opaque_fragment>
   `)
   q.fragmentShader=q.fragmentShader.replace('#include <roughnessmap_fragment>',`
@@ -1595,7 +1596,7 @@ function rasterSize(target,width,height,samples){
 }
 function draw(){
  cull02()
- const optic=active&&cfg.cinema
+ const optic=active
  let film=optic||((cfg.cinema||cfg.quality===2)&&cfg.quality!==1&&hdr&&(!adaptiveLow||cfg.quality===2))
  const cheap=optic&&(cfg.quality===1||adaptiveLow||!hdr)
  screenScene.children[0].material=cheap?lite269:filter
@@ -1604,7 +1605,7 @@ function draw(){
  let w=R.domElement.width,h=R.domElement.height
  let modelSamples=resolved&&active&&cfg.quality===2&&w*h<(touch?1050000:2190000)?aaLimit:0
  rasterSize(buffer,w,h,modelSamples)
- filter.uniforms.bodyCam263.value=optic?1-.77*focus:0;filter.uniforms.second.value=performance.now()*.001;filter.uniforms.lens.value=cfg.cinema?1:0;filter.uniforms.pixel.value.set(1/buffer.width,1/buffer.height)
+ filter.uniforms.bodyCam263.value=optic?1:0;filter.uniforms.second.value=performance.now()*.001;filter.uniforms.lens.value=optic?1:0;filter.uniforms.pixel.value.set(1/buffer.width,1/buffer.height)
  if(resolved){
   rasterSize(fieldTarget,w,h,w*h<(touch?1250000:2250000)?aaLimit:0)
  }else if(fieldTarget.width>4)rasterSize(fieldTarget,4,4,0)
