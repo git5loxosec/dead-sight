@@ -2266,6 +2266,8 @@ const defaults={stats:false,quality:0,guide:true,autoRun:false,haptic:false,floa
 function fetchLocal(k){try{return JSON.parse(localStorage.getItem('ds.'+k))}catch{return null}}
 function persist(k,v){try{localStorage.setItem('ds.'+k,JSON.stringify(v))}catch{}}
 Object.assign(cfg,fetchLocal('cfg'))
+// Revision 281: the bodycam is the game's permanent camera identity.
+cfg.cinema=true
 let single=false,tap=false
 let active=false,live=false,n=1,game,p,watchId=-1,bots=[],held=false,zoom=false,sprinting=false,duck=false,keys={},jx=0,jy=0,load=0,walk=0,clock=0,yaw=0,pitch=0,kick=0,damage=0,reloadRequest=false,events=[],editing=false,fingers={},layout={}
 const toggleIds=['pad','fire','ads','reload','crouch','run']
@@ -2337,7 +2339,7 @@ function edit(v,save=false){
 }
 $('hud').classList.toggle('mobile',touch);$('arrange').hidden=!touch
 $('arrange').onclick=()=>edit(true);$('cancel').onclick=()=>edit(false);$('save').onclick=()=>edit(false,true);$('reset').onclick=()=>arrange(true)
-for(let k in defaults){let o=$(k),flag=o.type==='checkbox';o[flag?'checked':'value']=cfg[k];o.oninput=()=>{cfg[k]=flag?o.checked:+o.value;if(k==="quality"||k==="cinema")qualityMode();if(master)master.gain.value=cfg.volume/100;persist('cfg',cfg);arrange()}}
+for(let k in defaults){if(k==='cinema')continue;let o=$(k),flag=o.type==='checkbox';o[flag?'checked':'value']=cfg[k];o.oninput=()=>{cfg[k]=flag?o.checked:+o.value;if(k==="quality")qualityMode();if(master)master.gain.value=cfg.volume/100;persist('cfg',cfg);arrange()}}
 for(let o of document.querySelectorAll('#panel input[type=range]')){
  let output=document.createElement('output');o.parentNode.append(output)
  const updateValue=()=>output.textContent=o.value+'%'
